@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import { installNotifications } from '../src/web/notifications.js'
 
 test('reply/task notifications reach Web events and clicks navigate exactly once', async () => {
+  await fs.mkdir(new URL('../../../.tmp/', import.meta.url), { recursive: true })
   const dir = await fs.mkdtemp(new URL('../../../.tmp/web-notifications-', import.meta.url).pathname)
   const prior = process.env.DEVA_HOME; process.env.DEVA_HOME = dir
   try {

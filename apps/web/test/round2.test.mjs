@@ -44,8 +44,11 @@ test('RPC limits, IPC false blocks sends, cancellation and timers reclaim slots'
   assert.equal(await c,43);assert.equal(entry.pending.size,0);assert.equal(entry.queue.length,0)
   pool.stopAll();worker.exitCode=0
 })
-test('active lease protects idle; hung RPC still times out', async()=>{
+test('active lease protects idle; hung RPC still times out', async t=>{
   const {worker,pool,user,entry,sent}=fixture({requestMs:60})
+  // 真实服务有 HTTP/IPC 句柄；替身只有 unref 定时器，需要活句柄才能等到超时断言。
+  const hold=setInterval(()=>{},1000)
+  t.after(()=>{clearInterval(hold);pool.stopAll()})
   worker.emit('message',{t:'lease',active:true})
   const pending=pool.invoke(user,'hung',[]).catch(e=>e.message)
   await wait(5);sent[0].callback();await wait(30);assert.equal(entry.alive,true)

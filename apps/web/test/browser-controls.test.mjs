@@ -43,6 +43,7 @@ test('Web browser frame/input handlers operate visible CDP targets and reject in
 })
 
 test('Web host supplies real page views, window bounds and view cleanup without native chrome', async () => {
+  await fs.mkdir(new URL('../../../.tmp/', import.meta.url), { recursive: true })
   const dir = await fs.mkdtemp(new URL('../../../.tmp/web-browser-', import.meta.url).pathname)
   class Contents { constructor(options){this.options=options} async loadURL(url){this.url=url} async close(){this.closed=true} }
   try {
