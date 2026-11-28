@@ -24,7 +24,12 @@ test('killed owner can be recovered after aging; active owner and simultaneous a
  assert.throws(()=>acquireFileLock(file),{code:'DEVA_CONCURRENT_WRITE'})
  assert.match(fs.readFileSync(file+'.lock-audit.jsonl','utf8'),/recover-dead-owner/)
  release();assert.ok(!fs.existsSync(file+'.lock'))
- assert.equal(fs.readFileSync(new URL('../src/main/services/file-lock.mjs',import.meta.url),'utf8'),fs.readFileSync(new URL('../../../plugins/deva-agent/lib/file-lock.mjs',import.meta.url),'utf8'))
+ // 不再比较已删除插件的源码副本；验证释放后可重新获取，且新旧所有权独立。
+ const reacquired=acquireFileLock(file)
+ assert.notEqual(JSON.parse(fs.readFileSync(file+'.lock','utf8')).token,owner.token)
+ assert.throws(release,{code:'DEVA_CONCURRENT_WRITE'})
+ assert.ok(fs.existsSync(file+'.lock'),'an old release must not delete the new owner')
+ reacquired();assert.ok(!fs.existsSync(file+'.lock'))
 })
 
 test('OS identity adapters fail closed across Windows/macOS permissions and PID reuse',async()=>{
