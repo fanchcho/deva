@@ -169,13 +169,22 @@ export async function deviceSmoke({ invoke, userHome, secondPort }) {
     phone.send({ t: 'set_model', rid: 'model', sid, ref: 'fixture:test' })
     assert.equal((await phone.wait(f => f.t === 'result' && f.rid === 'model')).ok, true)
     const uid = 'upload_phone'
-    phone.send({ t: 'up_begin', uid, name: 'phone.txt', size: 5, mime: 'text/plain' })
+    const controlName = '结果😀' + String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i)) + ':?.txt'
+    const safeName = '结果😀' + '_'.repeat(34) + '.txt'
+    phone.send({ t: 'up_begin', uid, name: controlName, size: 5, mime: 'text/plain' })
     assert.equal((await phone.wait(f => f.t === 'upload' && f.uid === uid)).state, 'ready')
     phone.send({ t: 'up_chunk', uid, seq: 0, data: b64uEncode(Buffer.from('phone')) })
     phone.send({ t: 'up_end', uid })
     assert.equal((await phone.wait(f => f.t === 'upload' && f.uid === uid && f.state !== 'chunk')).state, 'done')
     const dirs = await fs.readdir(path.join(userHome, 'uploads'))
-    assert.equal(await fs.readFile(path.join(userHome, 'uploads', dirs[0], 'phone.txt'), 'utf8'), 'phone')
+    assert.equal(await fs.readFile(path.join(userHome, 'uploads', dirs[0], safeName), 'utf8'), 'phone')
+    const secondUpload = uid + '_duplicate'
+    phone.send({ t: 'up_begin', uid: secondUpload, name: controlName, size: 0, mime: 'text/plain' })
+    assert.equal((await phone.wait(f => f.t === 'upload' && f.uid === secondUpload)).state, 'ready')
+    phone.send({ t: 'up_end', uid: secondUpload })
+    assert.equal((await phone.wait(f => f.t === 'upload' && f.uid === secondUpload)).state, 'done')
+    assert.equal(await fs.readFile(path.join(userHome, 'uploads', dirs[0], safeName.replace('.txt', ' (2).txt')), 'utf8'), '')
+    console.log('PASS phone upload: all C0 controls sanitized, Unicode/payload preserved, duplicate filename allocated')
 
     phone.send({t:'send',sid,text:'phone smoke',cid:'phone-send',files:[uid]})
     assert.equal((await phone.wait(f=>f.t==='sent'&&f.cid==='phone-send')).ok,true)

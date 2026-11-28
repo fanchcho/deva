@@ -341,10 +341,10 @@ export function ExtensionsProvider({ children }: { children: ReactNode }): React
     return setPersonas as React.Dispatch<React.SetStateAction<AnyExt[]>>
   }
 
-  const patchLocal = (kind: ExtKind, id: string, fn: (item: AnyExt) => AnyExt): void =>
-    setterFor(kind)((list) => list.map((it) => (it.id === id ? fn(it) : it)))
-
   const value = useMemo<ExtensionsContextValue>(() => {
+    const patchLocal = (kind: ExtKind, id: string, fn: (item: AnyExt) => AnyExt): void =>
+      setterFor(kind)((list) => list.map((it) => (it.id === id ? fn(it) : it)))
+
     // 技能导入错误码 → 本地化消息 key。
     const importErrKey = (code: string): string => {
       switch (code) {

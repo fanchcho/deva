@@ -1,7 +1,7 @@
 /**
  * 左侧图标栏与对话列表（搜索、筛选、分组、行菜单、新建对话 / 角色）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlarmClock,
   Archive,
@@ -272,7 +272,10 @@ export function Rail({
   // 搜索词：对话 / 角色 tab 共用一个输入框，但各记各的（检索对象不同，残留词会误导），切 tab 不清空。
   const [queries, setQueries] = useState(railSearchMemo.query)
   const query = queries[tab]
-  const setQuery = (v: string): void => setQueries((qs) => (qs[tab] === v ? qs : { ...qs, [tab]: v }))
+  const setQuery = useCallback(
+    (v: string): void => setQueries((qs) => (qs[tab] === v ? qs : { ...qs, [tab]: v })),
+    [tab]
+  )
   // 对话筛选（只在消息 tab）：按选中先后排列，空输入框按退格撤掉最后一项。与消息 tab 的搜索词同进退——
   // 浮出列表收回、从列表新建对话时一并清空。
   const [filters, setFilters] = useState<ConvFilter[]>(railSearchMemo.filters)
@@ -333,7 +336,7 @@ export function Rail({
     setArchiveView(false)
     const el = document.activeElement
     if (el instanceof HTMLElement && asideRef.current?.contains(el)) el.blur()
-  }, [collapsed, peek])
+  }, [collapsed, peek, setQuery])
   // 删掉的角色从筛选里剔除（否则列表一直是空的，面板里又找不到它来取消）。
   useEffect(() => {
     setFilters((fs) => {

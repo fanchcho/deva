@@ -58,9 +58,10 @@ test('Telegram adapter preserves private message contract, card actions, typing 
     calls.push([url.split('/').at(-1), JSON.parse(options.body)])
     return new Response(JSON.stringify(denied ? { ok: false, error_code: 401, description: 'unauthorized' } : { ok: true, result: { message_id: 5 } }))
   } }
-  const { TelegramAdapter, tgCall } = await adapters()
+  const { TelegramAdapter, tgCall, mdToHtml } = await adapters()
   const adapter = new TelegramAdapter('t', { token: 'fixture' }), chat = { channel: 't', chatId: '1' }
   try {
+    assert.equal(mdToHtml('**bold `a<b & $&`** and `*literal*`'), '<b>bold <code>a&lt;b &amp; $&amp;</code></b> and <code>*literal*</code>')
     const frame = { message_id: 1, chat: { id: 1, type: 'private' }, from: { id: 2 }, date: Date.now() / 1000, text: 'hello' }
     adapter.onMessage({ onMessage: m => inbound.push(m) }, frame)
     adapter.onMessage({ onMessage: m => inbound.push(m) }, { ...frame, chat: { id: 1, type: 'group' } })

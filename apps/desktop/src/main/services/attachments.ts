@@ -138,7 +138,9 @@ function inspect(abs: string, size: number, byPath = true): PickedAttachment {
 
 /** 粘贴文件名：剥掉路径与 Windows 非法字符；截图等无名/通用名（image.png）按时间戳重命名。 */
 function pasteName(raw: string, mime: string): string {
-  const clean = basename(raw || '').replace(/[<>:"/|?*\x00-\x1f]/g, '_').trim()
+  const clean = basename(raw || '')
+    .replace(/./gs, (ch) => ch.charCodeAt(0) < 32 || '<>:"/|?*'.includes(ch) ? '_' : ch)
+    .trim()
   // 「.」「..」会让 join 退回上级目录：与无名同样处理。
   if (clean && !/^\.+$/.test(clean) && !/^image\.\w+$/i.test(clean)) return clean
   const ext = extname(clean) || (mime.startsWith('image/') ? `.${mime.slice(6).replace('jpeg', 'jpg')}` : '')

@@ -495,13 +495,14 @@ function inline(s: string): string {
     codes.push(`<code>${esc(c)}</code>`)
     return `\u0000${codes.length - 1}\u0000`
   })
-  return esc(held)
+  const formatted = esc(held)
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t: string, u: string) => `<a href="${u.replace(/"/g, '&quot;')}">${t}</a>`)
     .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '<b>$1</b>')
     .replace(/__(?=\S)([^_\n]*?\S)__/g, '<b>$1</b>')
     .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1<i>$2</i>')
     .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<s>$1</s>')
-    .replace(/\u0000(\d+)\u0000/g, (_, i: string) => codes[Number(i)])
+  // 占位符是已知的完整字符串，不需要用含控制字符的正则重新解析。
+  return codes.reduce((html, code, i) => html.replace(`\u0000${i}\u0000`, () => code), formatted)
 }
 
 /**

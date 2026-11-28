@@ -1173,8 +1173,8 @@ export function ChatProvider({ children }: { children: ReactNode }): React.JSX.E
     []
   )
 
-  // 会话活动态的唯一写入口：读 ref → 产出新态 → 引用不变则短路（不触发重渲染）→ 否则换新 Map 提交。
-  // ref 与 state 同步更新，保证事件回调里的后续读取拿到最新值。
+  // 会话活动态的唯一写入口：读 ref → 产出新态 → 引用不变则短路 → 否则原地更新 Map 并递增版本。
+  // ref 同步读写，版本驱动渲染与摘要重算，避免复制整张 Map。
   const patchRuntime = useCallback(
     (sid: string, fn: (r: SessionRuntime) => SessionRuntime): void => {
       const cur = runtimesRef.current.get(sid) ?? EMPTY_RUNTIME
@@ -1880,6 +1880,8 @@ export function ChatProvider({ children }: { children: ReactNode }): React.JSX.E
   // 后台回合没缓存 runtime（进行中靠 bgStreaming，完成后 runtime 也会被丢弃），这类会话单独补一条。
   const sessionStatesRef = useRef<Record<string, SessionLiveState> | null>(null)
   const sessionStates = useMemo<Record<string, SessionLiveState>>(() => {
+    // runtimes 原地更新，版本才是这份可变快照的失效信号（与 streamStatus 的 tick 相同）。
+    void runtimeVersion
     const out: Record<string, SessionLiveState> = {}
     for (const [id, r] of runtimes) {
       const streaming = r.streaming || bgStreaming.has(id)

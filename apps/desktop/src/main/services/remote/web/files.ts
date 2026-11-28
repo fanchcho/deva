@@ -52,7 +52,9 @@ function uploadDir(): string {
 
 /** 文件名：去掉路径与非法字符；重名加序号。 */
 function uniquePath(dir: string, raw: string): string {
-  const clean = basename(raw || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim().slice(0, 120)
+  const clean = basename(raw || '')
+    .replace(/./gs, (ch) => ch.charCodeAt(0) < 32 || '<>:"/\\|?*'.includes(ch) ? '_' : ch)
+    .trim().slice(0, 120)
   const name = clean && !/^\.+$/.test(clean) ? clean : `手机上传-${Date.now()}`
   const ext = extname(name)
   const stem = ext ? name.slice(0, -ext.length) : name
