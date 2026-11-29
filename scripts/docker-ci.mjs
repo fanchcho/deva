@@ -83,5 +83,6 @@ if (process.argv[2] === 'config') {
   if (docker('network', 'ls', '-q', '--filter', `name=^${name}$`)) docker('network', 'rm', name)
   if (docker('volume', 'ls', '-q', '--filter', `name=^${name}$`)) docker('volume', 'rm', name)
   assert.equal(docker('ps', '-aq', '--filter', `name=^/${name}$`), '')
+  fs.writeFileSync(`${dir}/cleanup.log`, 'DOCKER_CLEANED container/network/volume\n')
   notice('DOCKER_CLEANED container/network/volume')
 } else throw new Error('expected config, run or cleanup')
