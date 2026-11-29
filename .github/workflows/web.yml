@@ -5,6 +5,38 @@ on:
   push:
     branches: [develop-web]
 jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Validate both Compose configurations
+        run: |
+          set -o pipefail
+          mkdir -p .tmp/docker-ci
+          docker info
+          docker compose version
+          node scripts/docker-ci.mjs config 2>&1 | tee .tmp/docker-ci/config.log
+      - name: Build actual runtime image
+        run: |
+          set -o pipefail
+          DEVA_WEB_LOCAL_IMAGE=deva-web:ci docker compose --progress plain -f apps/web/docker-compose.yml -f apps/web/docker-compose.build.yaml build deva-web 2>&1 | tee .tmp/docker-ci/build.log
+      - name: Run image and assert health HTTP and persistence
+        run: |
+          set -o pipefail
+          node scripts/docker-ci.mjs run 2>&1 | tee .tmp/docker-ci/runtime.log
+      - name: Clean container network and volume
+        if: always()
+        run: node scripts/docker-ci.mjs cleanup
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: docker-ci-evidence
+          path: .tmp/docker-ci
+          if-no-files-found: error
   web:
     runs-on: ubuntu-latest
     env:
