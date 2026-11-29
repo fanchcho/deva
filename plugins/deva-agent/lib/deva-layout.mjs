@@ -17,7 +17,7 @@ import { readJsonFile } from './corrupt-files.mjs'
  *  · 成功后删除 `deva-agent/`。
  */
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { ensurePrivateDirectory, readStrictText, resolveDevaRoot, writeAtomic } from './deva-fs.mjs'

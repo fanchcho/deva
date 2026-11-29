@@ -31,6 +31,7 @@ export function writeMcpDocument(doc, value, beforeRename = () => {}) {
       writeFileSync(fd, content); fsyncSync(fd)
     } finally { closeSync(fd) }
   }
+  const failures = []
   try {
     put(tmp, JSON.stringify(value, null, 2) + '\n')
     if (doc.raw !== null) put(`${doc.path}.${randomUUID()}.bak`, doc.raw)
@@ -39,7 +40,11 @@ export function writeMcpDocument(doc, value, beforeRename = () => {}) {
     try { current = readFileSync(doc.path, 'utf8') } catch (e) { if (e.code !== 'ENOENT') throw e }
     if (current !== doc.raw) throw new Error('MCP 配置已被其它进程修改，请刷新')
     renameSync(tmp, doc.path)
-  } finally { try { unlinkSync(tmp) } catch (e) { if (e.code !== 'ENOENT') throw e } }
+  } catch (error) { failures.push(error) }
+  try { unlinkSync(tmp) } catch (error) { if (error.code !== 'ENOENT') failures.push(error) }
+  // 清理失败不能覆盖原始写入异常；两者同时失败时保留完整因果。
+  if (failures.length === 1) throw failures[0]
+  if (failures.length > 1) throw new AggregateError(failures, 'MCP 配置写入及临时文件清理失败', { cause: failures[0] })
 }
 
 function documents(config) {

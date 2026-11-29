@@ -520,12 +520,13 @@ test('mcp view edits an existing server through a JSON dialog that round-trips S
 
 test('mcp view toggles, tests and deletes servers through Studio', async () => {
   const calls = []
+  let deleted = false
   const rpc = async (name, input) => {
     calls.push([name, input])
-    if (name === 'get-mcp-servers') return { servers: [server('files')], selected: [] }
+    if (name === 'get-mcp-servers') return { servers: deleted ? [] : [server('files')], selected: [] }
     if (name === 'set-mcp-server-enabled') return { ok: true, server: server('files', { enabled: input.enabled }) }
     if (name === 'test-mcp-server') return { ok: true, tools: [{ name: 'files__read', description: '' }] }
-    if (name === 'delete-mcp-server') return { ok: true, name: input.name }
+    if (name === 'delete-mcp-server') { deleted = true; return { ok: true, name: input.name } }
     throw new Error(`unexpected rpc ${name}`)
   }
   const ctx = fakeContext('en', rpc)
@@ -544,6 +545,9 @@ test('mcp view toggles, tests and deletes servers through Studio', async () => {
 
   const remove = findAll(root, node => node.tag === 'button' && node.textContent === 'Remove')[0]
   await remove.onclick()
+  assert.equal(calls.at(-1)[0], 'get-mcp-servers', '删除后刷新真实清单')
+  assert.equal(findAll(root, node => node.tag === 'button' && node.textContent === 'Remove').length, 0)
+  assert.equal(ctx.notices.some(([, level]) => level === 'error'), false)
   assert.match(ctx.confirmed.at(-1), /Delete MCP server “files” from Studio\?/)
   assert.ok(calls.some(([name, input]) => name === 'delete-mcp-server' && input.name === 'files'))
 })

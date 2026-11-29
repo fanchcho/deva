@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { McpPool, createClient, parseServerConfig, expandEnv, sanitizeName, flattenResult, serverFingerprint } from '../lib/mcp.mjs'
+import { McpPool, createClient, parseServerConfig, flattenResult, serverFingerprint } from '../lib/mcp.mjs'
 
 /** 一个最小 MCP stdio 服务器：换行分帧的 JSON-RPC，工具 echo/慢/sse 由调用方按需选。 */
 const STDIO_SERVER = `

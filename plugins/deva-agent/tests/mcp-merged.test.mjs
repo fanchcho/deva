@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, statSync, readdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, statSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
@@ -78,4 +78,26 @@ test('desktop tools/list probe supplies real names and counts to the page', asyn
   assert.equal(page.servers[0].tools[0].name,'actual_fixture_tool')
   assert.equal(page.servers[0].toolCountUnavailable,undefined)
   console.log('real isolated stdio probe:',JSON.stringify(page.servers[0]))
+})
+
+
+test('atomic writer retains the original error when temporary cleanup also fails', () => {
+  const root = mkdtempSync(join(tmpdir(), 'merged-cleanup-failure-')), path = join(root, 'mcp.json')
+  const raw = '{"mcpServers":{}}'
+  writeFileSync(path, raw)
+  const original = new Error('original write failure')
+  assert.throws(() => writeMcpDocument({ path, raw, value: JSON.parse(raw), stat: statSync(path) }, { mcpServers: { added: {} } }, () => {
+    const temporary = join(root, readdirSync(root).find(name => name.endsWith('.tmp')))
+    unlinkSync(temporary)
+    mkdirSync(temporary)
+    throw original
+  }), error => {
+    assert.ok(error instanceof AggregateError)
+    assert.equal(error.cause, original)
+    assert.equal(error.errors[0], original)
+    assert.equal(error.errors.length, 2)
+    assert.ok(error.errors[1].code)
+    return true
+  })
+  assert.equal(readFileSync(path, 'utf8'), raw)
 })

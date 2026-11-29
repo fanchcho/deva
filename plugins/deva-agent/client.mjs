@@ -2649,7 +2649,7 @@ async function mountMcp(container, ctx, text) {
     await withBusy(target, async () => {
       try {
         await ctx.rpc.call('delete-mcp-server', { name })
-        checked.delete(name)
+        testing.delete(name)
         tools.delete(name)
         errors.delete(name)
         await load()
