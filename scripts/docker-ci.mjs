@@ -71,8 +71,8 @@ if (process.argv[2] === 'config') {
   const cookie = login.headers.getSetCookie().map(s => s.split(';')[0]).join('; ')
   const headers = { cookie }
   const html = await (await request('/', 200, { headers })).text()
-  const asset = html.match(/(?:src|href)="(\/assets\/[^"?]+\.(?:js|css))"/)
-  assert.ok(asset, 'renderer asset missing'); await request(asset[1], 200, { headers })
+  const asset = html.match(/(?:src|href)="((?:\.\/|\/)assets\/[^"?]+\.(?:js|css))"/)
+  assert.ok(asset, 'renderer asset missing'); await request(new URL(asset[1], url).pathname, 200, { headers })
   const boot = await (await request('/boot.js', 200, { headers })).text()
   const csrf = /__DEVA_CSRF__="([^"]+)"/.exec(boot)[1]
   const result = await (await request('/api/invoke', 200, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-deva-csrf': csrf }, body: JSON.stringify({ channel: 'config:get', args: [] }) })).json()
