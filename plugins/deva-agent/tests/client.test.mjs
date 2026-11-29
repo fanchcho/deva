@@ -159,7 +159,7 @@ test('identity view shows shared paths and saves the default identity', async ()
   await save.onclick()
   assert.deepEqual(calls.at(-1), ['save-selection', { identity: 'xiaomajiang' }])
   assert.equal(ctx.notices.at(-1)[1], 'success')
-  assert.equal(pathNote.textContent, '身份选择文件：/qa/.deva/config.json')
+  assert.match(pathNote.textContent, /0600\/0700/)
 })
 
 test('身份页展示自定义头像 data URI，无图回退首字母', async () => {
@@ -210,7 +210,7 @@ test('身份页在有会话上下文时提供「应用到当前会话」并显�
   assert.ok(calls.some(([name, input]) => name === 'save-session-identity' && input.identity === 'general'))
 })
 
-test('the identity editor and original path hints are wired in every Studio locale', async () => {
+test('identity editing works without routine storage announcements in every Studio locale', async () => {
   for (const locale of ['en', 'zh', 'zh-TW', 'ja', 'ko', 'fr', 'es', 'de', 'pt', 'ru', 'ar', 'tr']) {
     const calls = []
     const identities = [{ id: 'general', name: 'Deva', description: 'Description', enabled: false, hasPrompt: true }]
@@ -227,8 +227,8 @@ test('the identity editor and original path hints are wired in every Studio loca
       throw new Error(name)
     }, { view: 'identity' })
     const root = await mountPage(ctx)
-    assert.ok(findAll(root, node => node.textContent.includes('/qa/config.json') && node.textContent !== '/qa/config.json').length)
-    assert.ok(findAll(root, node => node.textContent.includes('/qa/personas') && node.textContent !== '/qa/personas').length)
+    assert.equal(findAll(root, node => node.textContent.includes('/qa/config.json')).length, 0)
+    assert.equal(findAll(root, node => node.textContent.includes('/qa/personas')).length, 0)
     const [saveDefault, add, edit] = findAll(root, node => node.className === 'deva-actions')[0].children
     assert.equal(add.hidden, false)
     assert.equal(edit.hidden, false)
@@ -822,7 +822,7 @@ test('skills page renders sources, missing path, content and visible errors with
     throw new Error(name)
   }, { view: 'skills' }))
   assert.ok(findAll(root, n => n.textContent.includes('未提供路径')).length)
-  assert.ok(findAll(root, n => n.textContent === '内置').length)
+  assert.ok(findAll(root, n => n.textContent.startsWith('内置 · ')).length)
   await findAll(root, n => n.textContent === '查看正文')[0].onclick()
   assert.ok(findAll(root, n => n.textContent === 'Skill body').length)
   fail = true
@@ -992,7 +992,7 @@ test('memory load errors are visible, loading is observable and styles inherit b
   assert.equal(findAll(root, n => n.role === 'listitem').length, 0)
   const { readFileSync } = await import('node:fs')
   const source = readFileSync(new URL('../client.mjs', import.meta.url), 'utf8')
-  const css = source.match(/\.deva-memory-page[^]*?(?=\n@media)/)[0]
+  const css = source.match(/\.deva-memory-page[^]*?(?=\n`)/)[0]
   for (const token of ['--text-primary', '--text-secondary', '--text-muted', '--border-color', '--border-light']) assert.ok(css.includes(`var(${token}`), token)
   assert.match(css, /gap:0/)
   assert.match(css, /font-size:14px/)
@@ -1053,7 +1053,7 @@ test('memory row hierarchy uses a neutral scope badge, timestamp and editing sel
 test('memory appearance uses host tokens without literal colors and defines focus hover and badge states', async () => {
   const { readFileSync } = await import('node:fs')
   const source = readFileSync(new URL('../client.mjs', import.meta.url), 'utf8')
-  const css = source.match(/\.deva-memory-page[^]*?(?=\n@media)/)[0]
+  const css = source.match(/\.deva-memory-page[^]*?(?=\n`)/)[0]
   assert.doesNotMatch(css, /#[\da-f]{3,8}\b|rgba?\(|hsla?\(/i)
   for (const token of ['--bg-secondary','--bg-input','--text-primary','--text-secondary','--text-muted','--border-light','--border-color','--accent-primary','--error']) assert.ok(css.includes(`var(${token}`), token)
   for (const selector of [':hover', ':focus-visible', ':focus-within', '[aria-current=true]', '[data-badge=scope]', '.deva-memory-meta', '.deva-field-error']) assert.ok(css.includes(selector), selector)
@@ -1093,4 +1093,81 @@ test('model headings match manifest navigation names in every locale', async () 
     const root = await mountPage(fakeContext(locale, async () => ({ desktopModels: [] }), { view: 'model' }))
     assert.deepEqual(findAll(root, n => n.tag === 'h2').map(n => n.textContent), [copy.views.model])
   }
+})
+
+
+test('settings deduplicate identities by id and skills by source plus path or id', async () => {
+  const identities = [{ id: 'one', name: 'One' }, { id: 'one', name: 'Duplicate' }, { id: 'two', name: 'One' }]
+  const identity = await mountPage(fakeContext('zh', async () => ({ identities, selected: 'one' }), { view: 'identity' }))
+  assert.deepEqual(findAll(identity, n => n.tag === 'option').map(n => n.value), ['one', 'two'])
+  const skills = [
+    { id: 'a', name: 'A', source: 'external', path: '/a' },
+    { id: 'a', name: 'A duplicate id', source: 'external', path: '/other' },
+    { id: 'b', name: 'A duplicate path', source: 'external', path: '/a', warnings: ['duplicate warning'], readOnly: true },
+    { id: 'a', name: 'Other source', source: 'builtin', path: '/a' },
+    { id: 'c', name: 'A', source: 'external', path: '/c' },
+  ]
+  const root = await mountPage(fakeContext('zh', async name => name === 'get-skills' ? { skills } : { directories: [], devaDirectory: '/skills' }, { view: 'skills' }))
+  assert.deepEqual(findAll(root, n => n.tag === 'h3').map(n => n.textContent), ['A', 'Other source', 'A'])
+  assert.equal(findAll(root, n => n.role === 'switch').length, 3)
+  assert.equal(findAll(root, n => n.role === 'switch')[0].disabled, true)
+  assert.ok(findAll(root, n => n.textContent.includes('duplicate warning')).length)
+  assert.equal(findAll(root, n => n.tag === 'section').length, 0)
+  assert.equal(findAll(root, n => n.tag === 'pre')[0].hidden, true)
+  assert.equal(identities.length, 3)
+  assert.equal(skills.length, 5)
+})
+
+test('skills and MCP share window header toolbar grid and card structure', async () => {
+  for (const view of ['mcp', 'skills']) {
+    const root = await mountPage(fakeContext('en', async name => {
+      if (name === 'get-mcp-servers') return { servers: [server('demo')], selected: [] }
+      if (name === 'get-skills') return { skills: [{ name: 'demo', source: 'builtin' }] }
+      return { directories: [], devaDirectory: '/skills' }
+    }, { view }))
+    const shell = findAll(root, n => n.className?.includes('deva-mcp-parity'))[0]
+    for (const cls of ['deva-header', 'deva-header-actions', 'deva-toolbar', 'deva-grid']) assert.equal(findAll(shell, n => n.className === cls).length, 1, `${view}/${cls}`)
+    const grid = findAll(shell, n => n.className === 'deva-grid')[0]
+    assert.deepEqual(grid.children[0].children.filter(n => /deva-card-(head|body|foot)$/.test(n.className)).map(n => n.className), ['deva-card-head', 'deva-card-body', 'deva-card-foot'])
+  }
+})
+
+test('twelve pure skill titles and fork installation metadata preserve five-view contract', async () => {
+  const { skillLabels } = await import('../client.mjs')
+  const { readFileSync } = await import('node:fs')
+  const manifest = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url)))
+  assert.equal(Object.keys(skillLabels).length, 12)
+  for (const [locale, copy] of Object.entries(skillLabels)) {
+    assert.doesNotMatch(copy.title, /Deva/)
+    assert.ok(copy.title.trim(), locale)
+  }
+  assert.equal(skillLabels.zh.title, '技能'); assert.equal(skillLabels.en.title, 'Skills')
+  assert.deepEqual(manifest.author, { name: 'fanchcho', url: 'https://github.com/fanchcho' })
+  assert.equal(manifest.repository, 'https://github.com/fanchcho/deva')
+  assert.equal(manifest.homepage, 'https://github.com/fanchcho/deva/tree/develop-agent/plugins/deva-agent')
+  assert.equal(manifest.documentation, 'https://github.com/fanchcho/deva/blob/develop-agent/plugins/deva-agent/README.md')
+  assert.equal(manifest.issues, 'https://github.com/fanchcho/deva/issues')
+  assert.doesNotMatch(JSON.stringify(manifest), /sqfcyily/)
+  assert.deepEqual(manifest.views.map(v => v.id), ['identity', 'mcp', 'skills', 'model', 'memory'])
+  assert.deepEqual(manifest.views.map(v => v.order), [0, 1, 2, 3, 4])
+  assert.equal(new Set(manifest.views.map(v => v.icon)).size, 5)
+  assert.equal(Object.keys(manifest.i18n).length, 12)
+  for (const copy of Object.values(manifest.i18n)) for (const view of manifest.views) assert.ok(copy.views[view.id])
+})
+
+
+test('deduplication joins overlapping skill ids and paths without losing warnings or mutating RPC data', async () => {
+  const { uniqueSettingsItems } = await import('../client.mjs')
+  const rows = [
+    { id: 'a', path: '/a', source: 'external', warnings: ['a'] },
+    { id: 'b', path: '/b', source: 'external', warnings: ['b'], validationError: 'bad', readOnly: true },
+    { id: 'a', path: '/b', source: 'external', warnings: ['c'] },
+  ]
+  const before = JSON.stringify(rows)
+  const result = uniqueSettingsItems(rows, 'skill')
+  assert.equal(result.length, 1)
+  assert.deepEqual(result[0].warnings, ['a', 'b', 'c'])
+  assert.equal(result[0].validationError, 'bad')
+  assert.equal(result[0].readOnly, true)
+  assert.equal(JSON.stringify(rows), before)
 })

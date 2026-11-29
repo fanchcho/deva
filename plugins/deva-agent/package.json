@@ -40,12 +40,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sqfcyily/deva.git",
+    "url": "git+https://github.com/fanchcho/deva.git",
     "directory": "plugins/deva-agent"
   },
-  "homepage": "https://github.com/sqfcyily/deva/tree/feat/plugin-deva-agent/plugins/deva-agent",
+  "homepage": "https://github.com/fanchcho/deva/tree/develop-agent/plugins/deva-agent",
   "bugs": {
-    "url": "https://github.com/sqfcyily/deva/issues"
+    "url": "https://github.com/fanchcho/deva/issues"
   },
   "keywords": [
     "ekko-studio",

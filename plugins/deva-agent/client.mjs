@@ -1,6 +1,6 @@
 export const skillLabels = {
   "zh": {
-    "title": "Deva · 技能",
+    "title": "技能",
     "retry": "刷新 / 重试",
     "hint": "技能与启停由 Studio 管理。支持文件通过 skill_view 读取，此页不写支持文件。注册目录不保证技能可用，请核对清单与警告。",
     "timeout": "请求超时（20 秒）；写入结果未知，请刷新核对",
@@ -27,7 +27,7 @@ export const skillLabels = {
     "directoryWarning": "目录状态警告；注册不代表目录存在或技能可用："
   },
   "zh-tw": {
-    "title": "Deva · 技能",
+    "title": "技能",
     "retry": "重新整理 / 重試",
     "hint": "技能與啟停由 Studio 管理。支援檔案透過 skill_view 讀取，此頁不寫入支援檔案。註冊目錄不保證技能可用，請核對清單與警告。",
     "timeout": "請求逾時（20 秒）；寫入結果未知，請重新整理核對",
@@ -54,7 +54,7 @@ export const skillLabels = {
     "directoryWarning": "目錄狀態警告；註冊不代表目錄存在或技能可用："
   },
   "en": {
-    "title": "Deva · Skills",
+    "title": "Skills",
     "retry": "Refresh / Retry",
     "hint": "Studio manages skills and toggles. Read support files with skill_view; this page cannot write them. Registration does not guarantee availability; check the list and warnings.",
     "timeout": "Request timed out (20s); write outcome unknown, refresh to verify",
@@ -81,7 +81,7 @@ export const skillLabels = {
     "directoryWarning": "Directory warning; registration does not imply existence or skill availability: "
   },
   "ja": {
-    "title": "Deva · スキル",
+    "title": "スキル",
     "retry": "更新 / 再試行",
     "hint": "スキルと有効状態は Studio が管理します。補助ファイルは skill_view で読み取れますが、この画面では書き込めません。登録後は一覧と警告を確認してください。",
     "timeout": "要求がタイムアウトしました（20 秒）。書き込み結果は不明です。更新して確認してください",
@@ -108,7 +108,7 @@ export const skillLabels = {
     "directoryWarning": "ディレクトリの警告。登録は存在やスキルの利用を保証しません："
   },
   "ko": {
-    "title": "Deva · 스킬",
+    "title": "스킬",
     "retry": "새로 고침 / 재시도",
     "hint": "Studio가 스킬과 활성 상태를 관리합니다. 지원 파일은 skill_view로 읽으며 이 페이지에서는 쓰지 않습니다. 등록 후 목록과 경고를 확인하세요.",
     "timeout": "요청 시간 초과(20초). 쓰기 결과를 알 수 없으므로 새로 고침하여 확인하세요",
@@ -135,7 +135,7 @@ export const skillLabels = {
     "directoryWarning": "디렉터리 경고. 등록은 경로 존재나 스킬 사용을 보장하지 않습니다: "
   },
   "fr": {
-    "title": "Deva · Compétences",
+    "title": "Compétences",
     "retry": "Actualiser / Réessayer",
     "hint": "Studio gère les compétences et leur activation. Lisez les fichiers annexes avec skill_view ; cette page ne les écrit pas. Vérifiez la liste et les avertissements après inscription.",
     "timeout": "Délai dépassé (20 s) ; résultat de l’écriture inconnu, actualisez pour vérifier",
@@ -162,7 +162,7 @@ export const skillLabels = {
     "directoryWarning": "Avertissement : inscrire un dossier ne garantit ni son existence ni la disponibilité des compétences : "
   },
   "es": {
-    "title": "Deva · Habilidades",
+    "title": "Habilidades",
     "retry": "Actualizar / Reintentar",
     "hint": "Studio gestiona las habilidades y su activación. Lea archivos auxiliares con skill_view; esta página no los escribe. Compruebe la lista y los avisos tras registrar.",
     "timeout": "Tiempo agotado (20 s); resultado de escritura desconocido, actualice para comprobar",
@@ -189,7 +189,7 @@ export const skillLabels = {
     "directoryWarning": "Aviso: registrar un directorio no garantiza su existencia ni la disponibilidad de habilidades: "
   },
   "de": {
-    "title": "Deva · Fähigkeiten",
+    "title": "Fähigkeiten",
     "retry": "Aktualisieren / Erneut versuchen",
     "hint": "Studio verwaltet Fähigkeiten und Aktivierung. Zusatzdateien sind über skill_view lesbar; diese Seite schreibt sie nicht. Prüfen Sie nach der Registrierung Liste und Warnungen.",
     "timeout": "Zeitüberschreitung (20 s); Schreibergebnis unbekannt, zur Prüfung aktualisieren",
@@ -216,7 +216,7 @@ export const skillLabels = {
     "directoryWarning": "Verzeichniswarnung: Registrierung garantiert weder Existenz noch Verfügbarkeit der Fähigkeiten: "
   },
   "pt": {
-    "title": "Deva · Habilidades",
+    "title": "Habilidades",
     "retry": "Atualizar / Tentar novamente",
     "hint": "O Studio gere habilidades e ativação. Leia arquivos de apoio com skill_view; esta página não os grava. Verifique a lista e os avisos após o registro.",
     "timeout": "Tempo esgotado (20 s); resultado da gravação desconhecido, atualize para verificar",
@@ -243,7 +243,7 @@ export const skillLabels = {
     "directoryWarning": "Aviso: registrar um diretório não garante sua existência nem a disponibilidade das habilidades: "
   },
   "ru": {
-    "title": "Deva · Навыки",
+    "title": "Навыки",
     "retry": "Обновить / Повторить",
     "hint": "Studio управляет навыками и их включением. Дополнительные файлы читаются через skill_view; эта страница их не записывает. После регистрации проверьте список и предупреждения.",
     "timeout": "Время ожидания истекло (20 с); результат записи неизвестен, обновите для проверки",
@@ -270,7 +270,7 @@ export const skillLabels = {
     "directoryWarning": "Предупреждение: регистрация не гарантирует существование каталога или доступность навыков: "
   },
   "ar": {
-    "title": "Deva · المهارات",
+    "title": "المهارات",
     "retry": "تحديث / إعادة المحاولة",
     "hint": "يدير Studio المهارات وتفعيلها. اقرأ الملفات المساعدة عبر skill_view؛ لا تكتبها هذه الصفحة. تحقق من القائمة والتحذيرات بعد التسجيل.",
     "timeout": "انتهت مهلة الطلب (20 ثانية)؛ نتيجة الكتابة غير معروفة، حدّث للتحقق",
@@ -297,7 +297,7 @@ export const skillLabels = {
     "directoryWarning": "تحذير المجلد: التسجيل لا يضمن وجوده أو توفر المهارات: "
   },
   "tr": {
-    "title": "Deva · Beceriler",
+    "title": "Beceriler",
     "retry": "Yenile / Yeniden dene",
     "hint": "Becerileri ve etkinleştirmeyi Studio yönetir. Destek dosyalarını skill_view ile okuyun; bu sayfa dosya yazmaz. Kayıttan sonra listeyi ve uyarıları kontrol edin.",
     "timeout": "İstek zaman aşımı (20 sn); yazma sonucu bilinmiyor, doğrulamak için yenileyin",
@@ -1378,10 +1378,7 @@ const STYLES = `
 .deva-settings .deva-card-foot{border-top-color:var(--border-color,#e0e0e0)}
 .deva-settings .deva-btn:focus-visible,.deva-settings .deva-switch:focus-visible{outline:2px solid var(--accent-primary,#333);outline-offset:2px}
 .deva-settings .deva-switch:disabled{opacity:.5;cursor:not-allowed}
-.deva-skills-layout{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;align-items:start}
-.deva-skills-sidebar{display:flex;flex-direction:column;gap:16px;max-height:70vh;overflow:auto}
 .deva-skill-detail{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;min-height:240px;padding:16px;border:1px solid var(--border-color,#e0e0e0);border-radius:var(--radius-component,8px);background:var(--theme-card-bg,var(--bg-card,#fff));margin:0}
-.deva-skill-detail:empty{border-style:dashed}
 .deva-memory-page .deva-memory-form{display:grid;gap:12px;margin:0 0 16px;padding:16px 0}
 .deva-memory-page .deva-memory-form[hidden]{display:none}
 .deva-memory-page .deva-memory-form textarea{min-height:180px;padding:12px;line-height:1.6;resize:vertical}
@@ -1413,7 +1410,6 @@ const STYLES = `
 .deva-memory-page .deva-field-error{color:var(--error);font-size:13px;line-height:1.6;margin-bottom:calc(12px * var(--spacing-scale,1))}
 .deva-memory-page .deva-memory-note .deva-muted{color:var(--text-muted)}
 
-@media(max-width:768px){.deva-skills-layout{grid-template-columns:1fr}.deva-skills-sidebar{max-height:none}}
 
 `
 
@@ -2075,11 +2071,39 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
   }
 }
 
+export function uniqueSettingsItems(items, kind) {
+  const groups = []
+  for (const item of items) {
+    const source = item.source || 'unknown'
+    const path = item.path || item.directory || item.filePath || item.sourcePath
+    const keys = (kind === 'identity' ? [['identity', item.id]] : [
+      ...(item.id ? [[source, 'id', item.id]] : []),
+      ...(path ? [[source, 'path', path]] : []),
+      ...(!item.id && !path ? [[source, 'name', item.name]] : []),
+    ]).map(key => JSON.stringify(key))
+    const matches = groups.filter(group => keys.some(key => group.keys.has(key)))
+    const target = matches[0] || { keys: new Set(), row: { ...item } }
+    if (!matches.length) groups.push(target)
+    for (const group of matches.slice(1)) {
+      group.keys.forEach(key => target.keys.add(key))
+      groups.splice(groups.indexOf(group), 1)
+    }
+    keys.forEach(key => target.keys.add(key))
+    if (matches.length && kind === 'skill') {
+      const rows = [...matches.map(group => group.row), item]
+      target.row.warnings = [...new Set(rows.flatMap(row => row.warnings || []))]
+      target.row.validationError = [...new Set(rows.map(row => row.validationError).filter(Boolean))].join('\n')
+      target.row.readOnly = rows.some(row => row.readOnly === true)
+    }
+  }
+  return groups.map(group => group.row)
+}
+
 async function mountIdentity(container, ctx, text, copy) {
-  const [intro, defaultLabel, addLabel, editLabel, , , , , , noPrompt, enabledLabel] = copy
+  const [, defaultLabel, addLabel, editLabel, , , , , , noPrompt, enabledLabel] = copy
   const header = el('div', 'deva-header')
   const heading = el('div')
-  heading.append(el('h2', '', text.title), el('p', '', intro), el('p', 'deva-muted', text.hint))
+  heading.append(el('h2', '', text.title), el('p', 'deva-muted', text.hint))
   header.append(heading)
   const card = el('div', 'deva-card')
   const body = el('div', 'deva-card-body')
@@ -2143,7 +2167,7 @@ async function mountIdentity(container, ctx, text, copy) {
   async function refresh(preferred) {
     const snapshot = await ctx.rpc.call('get-identities')
     if (ctx.signal?.aborted) return
-    identities = Array.isArray(snapshot?.identities) ? snapshot.identities : []
+    identities = uniqueSettingsItems(Array.isArray(snapshot?.identities) ? snapshot.identities : [], 'identity')
     canEdit = snapshot?.canEdit === true
     add.hidden = edit.hidden = !canEdit
     select.innerHTML = ''
@@ -2154,11 +2178,12 @@ async function mountIdentity(container, ctx, text, copy) {
       select.append(option)
     }
     select.value = identities.find(item => item.id === (preferred || snapshot?.selected))?.id ?? identities[0]?.id ?? ''
-    if (snapshot?.filePath) {
+    fileNote.textContent = personaNote.textContent = ''
+    if (snapshot?.filePath && (snapshot.created || snapshot.permissionRepaired)) {
       const note = format(snapshot.created ? text.identityCreated : text.identityFile, { path: snapshot.filePath })
       fileNote.textContent = snapshot.permissionRepaired ? `${note} · ${text.identityRepaired}` : note
     }
-    if (snapshot?.personasDir) personaNote.textContent = format(snapshot.migrated ? text.identityMigrated : text.personasDir, { path: snapshot.personasDir })
+    if (snapshot?.personasDir && snapshot.migrated) personaNote.textContent = format(snapshot.migrated ? text.identityMigrated : text.personasDir, { path: snapshot.personasDir })
     if (hasSession) {
       const view = await ctx.rpc.call('get-session-identity')
       const name = identities.find(item => item.id === view.identity)?.name || view.identity || '—'
@@ -2206,7 +2231,6 @@ async function mountIdentity(container, ctx, text, copy) {
   save.onclick = () => run(async () => {
     const result = await ctx.rpc.call('save-selection', { identity: select.value })
     const name = identities.find(item => item.id === result.selected)?.name || select.value
-    if (result.filePath) fileNote.textContent = format(text.identityFile, { path: result.filePath })
     report(format(text.saved, { name }), 'success')
   })
 
@@ -2371,13 +2395,13 @@ async function mountMemory(container, ctx) {
   await load()
 }
 
-async function mountMcp(container, ctx, text) {
+function mountSettingsWindow(container, title, reloadLabel) {
   container.className += ' deva-mcp-parity'
   const header = el('div', 'deva-header')
   const heading = el('div')
-  heading.append(el('h2', '', text.mcpTitle))
+  heading.append(el('h2', '', title))
   const headerActions = el('div', 'deva-header-actions')
-  const reload = button(text.reload, 'deva-btn ghost')
+  const reload = button(reloadLabel, 'deva-btn ghost')
   headerActions.append(reload)
   const hostName = globalThis.location?.hostname
   if (hostName) headerActions.append(el('span', 'deva-host', `▱ ${hostName}`))
@@ -2385,6 +2409,16 @@ async function mountMcp(container, ctx, text) {
 
   const alert = el('div', 'deva-alert')
   alert.style.display = 'none'
+
+  const toolbar = el('div', 'deva-toolbar')
+  const grid = el('div', 'deva-grid')
+  const status = el('div', 'deva-status')
+  status.setAttribute('role', 'status')
+  return { header, reload, alert, toolbar, grid, status }
+}
+
+async function mountMcp(container, ctx, text) {
+  const { header, reload, alert, toolbar, grid, status } = mountSettingsWindow(container, text.mcpTitle, text.reload)
 
   // 与 Studio 原生页一致：固定四张汇总卡（总计 / 已启用 / Studio 管理 / 工具）。
   const summary = el('div', 'deva-summary')
@@ -2399,15 +2433,12 @@ async function mountMcp(container, ctx, text) {
   const managedValue = card(text.summaryManaged, 'managed')
   const toolsValue = card(text.summaryTools)
 
-  const toolbar = el('div', 'deva-toolbar')
   const search = el('input', 'deva-search')
   search.type = 'search'
   search.placeholder = text.search
   const addButton = button(text.add, 'deva-btn primary')
   toolbar.append(search, addButton)
 
-  const grid = el('div', 'deva-grid')
-  const status = el('div', 'deva-status')
   const modalHost = el('div')
 
   container.append(header, alert, summary, toolbar, grid, status, modalHost)
@@ -2726,20 +2757,11 @@ async function mountMcp(container, ctx, text) {
 async function mountSkills(container, ctx, text) {
   const copy = skillLabels[pickLocale(ctx.locale)]
   const sourceLabel = source => source === 'builtin' ? copy.builtin : source === 'external' ? copy.external : `${copy.other} (${source || 'unknown'})`
-  const header = el('div', 'deva-header')
-  header.append(el('h2', '', copy.title))
-  const retry = button(copy.retry, 'deva-btn')
-  header.append(retry)
-  const status = el('p', 'deva-status')
-  status.setAttribute('role', 'status')
-  const dirs = el('div', 'deva-card')
-  const list = el('div', 'deva-grid')
+  const { header, reload: retry, alert, toolbar: dirs, grid: list, status } = mountSettingsWindow(container, copy.title, copy.retry)
   const detail = el('pre', 'deva-value-preview deva-skill-detail')
   detail.setAttribute('aria-live', 'polite')
-  const layout = el('div', 'deva-skills-layout')
-  list.className = 'deva-skills-sidebar'
-  layout.append(list, detail)
-  container.append(header, el('p', 'deva-muted', copy.hint), status, dirs, layout)
+  detail.hidden = true
+  container.append(header, alert, dirs, list, status, detail)
   const call = async (name, input = null) => {
     let timer
     try {
@@ -2764,7 +2786,12 @@ async function mountSkills(container, ctx, text) {
     const card = el('div', 'deva-card')
     const rawPath = skill.path || skill.directory || skill.filePath || skill.sourcePath || ''
     const absolute = /^(\/|[A-Za-z]:[\\/])/.test(rawPath)
-    card.append(el('h3', '', skill.name), el('p', '', skill.description || copy.description), el('p', 'deva-muted', `${sourceLabel(skill.source)} · ${absolute ? rawPath : copy.path}`))
+    const head = el('div', 'deva-card-head')
+    head.append(el('h3', 'deva-name', skill.name))
+    const body = el('div', 'deva-card-body')
+    if (skill.description) body.append(el('p', '', skill.description))
+    body.append(el('p', 'deva-muted', `${sourceLabel(skill.source)} · ${absolute ? rawPath : copy.path}`))
+    card.append(head, body)
     const warnings = warningText(skill.warnings)
     if (warnings) card.append(el('p', 'deva-status error', `${copy.warnings}: ${warnings}`))
     if (skill.validationError) card.append(el('p', 'deva-status error', String(skill.validationError)))
@@ -2775,29 +2802,23 @@ async function mountSkills(container, ctx, text) {
     toggle.disabled = skill.readOnly === true
     toggle.onclick = async () => { toggle.disabled = true; try { await call('set-skill-enabled', { name: skill.name, enabled: skill.enabled === false }); await load() } catch (error) { fail(error); toggle.disabled = false } }
     const view = button(copy.view, 'deva-btn')
-    view.onclick = async () => { try { const data = await call('get-skill', { name: skill.name }); detail.textContent = data.content; detail.scrollIntoView({ block: 'nearest' }) } catch (error) { fail(error) } }
+    view.onclick = async () => { try { const data = await call('get-skill', { name: skill.name }); detail.hidden = false; detail.textContent = data.content; detail.scrollIntoView({ block: 'nearest' }) } catch (error) { fail(error) } }
     const foot = el('div', 'deva-card-foot')
     foot.append(view, toggle)
-    card.append(el('p', 'deva-muted', skill.enabled === false ? text.disabledStatus : copy.enabled), foot)
+    card.append(foot)
     return card
   }
   async function load() {
     retry.disabled = true
-    list.replaceChildren(); detail.textContent = ''
+    list.replaceChildren(); detail.textContent = ''; detail.hidden = true
     status.className = 'deva-status'; status.textContent = copy.loading
     try {
       const data = await call('get-skills')
       if (!Array.isArray(data?.skills)) throw new Error(copy.invalid)
-      status.textContent = data.skills.length ? `${data.skills.length} ${copy.count}` : copy.empty
+      const skills = uniqueSettingsItems(data.skills, 'skill')
+      status.textContent = skills.length ? `${skills.length} ${copy.count}` : copy.empty
       if (data.warnings?.length) status.append(el('p', 'deva-status error', `${copy.warnings}: ${warningText(data.warnings)}`))
-      const sources = [...new Set(data.skills.map(skill => skill.source || 'unknown'))]
-      for (const source of sources) {
-        const group = el('section', '')
-        group.style.cssText = 'display:flex;flex-direction:column;gap:12px'
-        group.append(el('h3', '', sourceLabel(source)))
-        for (const skill of data.skills.filter(item => (item.source || 'unknown') === source)) group.append(renderSkill(skill))
-        list.append(group)
-      }
+      for (const skill of skills) list.append(renderSkill(skill))
     } catch (error) { fail(error) }
     finally { retry.disabled = false }
     await loadDirectories()

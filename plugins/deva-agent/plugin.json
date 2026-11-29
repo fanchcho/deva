@@ -139,7 +139,8 @@
   "version": "0.8.53",
   "apiVersion": 1,
   "author": {
-    "name": "Deva"
+    "name": "fanchcho",
+    "url": "https://github.com/fanchcho"
   },
   "license": "MIT",
   "keywords": [
@@ -198,10 +199,10 @@
     }
   ],
   "icon": "icon.png",
-  "repository": "https://github.com/sqfcyily/deva",
-  "homepage": "https://github.com/sqfcyily/deva/tree/feat/plugin-deva-agent/plugins/deva-agent",
-  "documentation": "https://github.com/sqfcyily/deva/blob/feat/plugin-deva-agent/plugins/deva-agent/README.md",
-  "issues": "https://github.com/sqfcyily/deva/issues",
+  "repository": "https://github.com/fanchcho/deva",
+  "homepage": "https://github.com/fanchcho/deva/tree/develop-agent/plugins/deva-agent",
+  "documentation": "https://github.com/fanchcho/deva/blob/develop-agent/plugins/deva-agent/README.md",
+  "issues": "https://github.com/fanchcho/deva/issues",
   "configSchema": {
     "type": "object",
     "description": "桌面模型共享授权、附件预算/授权根、审批与压缩策略；不存密钥。",
