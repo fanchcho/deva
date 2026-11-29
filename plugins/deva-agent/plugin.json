@@ -179,7 +179,7 @@
       "id": "skills",
       "title": "Skill",
       "slot": "agent-settings",
-      "icon": "book",
+      "icon": "skills",
       "order": 2
     },
     {

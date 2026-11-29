@@ -160,10 +160,17 @@ test('Deva uses the native settings views without registering a main navigation 
   assert.deepEqual(manifest.views.map(view => [view.id, view.slot, view.icon]), [
     ['identity', 'agent-settings', 'book'],
     ['mcp', 'agent-settings', 'mcp'],
-    ['skills', 'agent-settings', 'book'],
+    ['skills', 'agent-settings', 'skills'],
     ['model', 'agent-settings', 'settings'],
     ['memory', 'agent-settings', 'book'],
   ])
+  // Studio 9cc5cca: plugin-sdk/src/core.ts:24-37 and EkkoConfigSidebar.vue:43-48.
+  // Only skills has a matching named icon here; do not invent model/memory names.
+  const sdk = await readFile(new URL('sdk/src/core.ts', root), 'utf8')
+  const iconTable = sdk.match(/export const PLUGIN_ICON_PATHS = \{([\s\S]*?)\} as const/)[1]
+  const paths = Object.fromEntries([...iconTable.matchAll(/^  (\w+): '([^']+)',/gm)].map(([, name, path]) => [name, path]))
+  for (const view of manifest.views) assert.ok(Object.hasOwn(paths, view.icon), `${view.id}: host must recognize ${view.icon}`)
+  assert.equal(paths.skills, 'm12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5')
   assert.equal(manifest.configSchema.properties.mcpServers, undefined, 'MCP 配置仍只有 Studio 一份')
   assert.equal(manifest.configSchema.properties.approvalEnabled.default, false)
   assert.equal(manifest.configSchema.properties.compressionEnabled.default, false)
