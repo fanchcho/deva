@@ -165,7 +165,7 @@
       "id": "identity",
       "title": "身份",
       "slot": "agent-settings",
-      "icon": "book",
+      "icon": "bot",
       "order": 0
     },
     {
@@ -193,7 +193,7 @@
       "id": "memory",
       "title": "记忆",
       "slot": "agent-settings",
-      "icon": "book",
+      "icon": "history",
       "order": 4
     }
   ],
