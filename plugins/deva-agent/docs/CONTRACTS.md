@@ -1,20 +1,20 @@
 # Deva 插件运行契约
 
-宿主接口为 plugin API v1 与 Agent API v1。本插件注册一个 Agent、身份读写及会话选择 RPC、模型和 MCP RPC、三个 `agent-settings`
-页面（`identity` 身份页、`mcp` MCP 页、`model` 模型页）和一条 `identity` 命令；不注册插件级工具、动作、事件
+宿主接口为 plugin API v1 与 Agent API v1。本插件注册一个 Agent、身份读写及会话选择 RPC、模型和 MCP RPC、五个 `agent-settings`
+页面（`identity`、`mcp`、`skills`、`model`、`memory`）和一条 `identity` 命令；不注册插件级工具、动作、事件
 （Agent 自己的工具表见下文，不属于 `contracts/plugin.json#tools`）；业务数据写在两类地方：身份**内容**是桌面端自己的 `~/.deva/personas/<id>.md` + `config.json` 的
-`personas.*`（见[身份与 persona](#身份与-persona文件deva)）；默认/会话选择写桌面 `config.json → personas.selected/sessionSelected`；Studio MCP 管理走宿主 API，Deva 勾选写当前用户/Profile 状态；会话数据写 agent 会话存储（`todos`、`subagents`、附件预算与 checkpoint）。旧 `deva-agent/` 只做一次性迁移备份，不再创建。
+`personas.*`（见[身份与 persona](#身份与-persona文件deva)）；默认/会话选择写桌面 `config.json → personas.selected/sessionSelected`；Studio MCP 管理走宿主 API，旧 Deva 勾选仅作为兼容状态保存，不参与当前运行时过滤；会话数据写 agent 会话存储（`todos`、`subagents`、附件预算与 checkpoint）。旧 `deva-agent/` 只做一次性迁移备份，不再创建。
 `storage.identity` 只是 0.8.3 的旧记录，仅作 seed 参考。插件的 `configSchema` 定义附件、可选策略和仅管理员可改的自定义模型网络批准列表：
 MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERGED.md)。
 
 ## 清单
 
 `plugin.json`：`id: deva`、`apiVersion: 1`、`server: server.mjs`、`client: client.mjs`、
-`permissions: ["agents", "ui", "commands", "browser.cdp", "api.read", "api.write", "compression"]`（技能通道读接口用 `api.read`、写接口用 `api.write`；MCP 走 Studio API）、
-`views: [{id: identity, slot: agent-settings, icon: book, order: 0}, {id: mcp, slot: agent-settings, icon: mcp, order: 1}, {id: model, slot: agent-settings, icon: settings, order: 2}]`
-（同一个 client 入口按 `ctx.view` 分流，三个页面由宿主 Agent 设置侧栏自动排在一起），
+`permissions: ["agents", "ui", "commands", "browser.cdp", "api.read", "api.write", "compression", "http"]`（技能通道读接口用 `api.read`、写接口用 `api.write`；MCP 走 Studio API）、
+`views: [{id: identity, slot: agent-settings, icon: book, order: 0}, {id: mcp, slot: agent-settings, icon: mcp, order: 1}, {id: skills, slot: agent-settings, icon: book, order: 2}, {id: model, slot: agent-settings, icon: settings, order: 3}, {id: memory, slot: agent-settings, icon: book, order: 4}]`
+（同一个 client 入口按 `ctx.view` 分流，五个页面由宿主 Agent 设置侧栏自动排在一起），
 不注册 `navigation.main`；`configSchema` 默认关闭审批与普通单聊摘要。`i18n` 覆盖 `PLUGIN_LOCALES` 全部
-12 种语言的名称、描述和三个页面标题。插件版本与 `package.json` 的 `version` 必须一致（harness 校验）。
+12 种语言的名称、描述和五个页面标题。插件版本与 `package.json` 的 `version` 必须一致（harness 校验）。
 
 ## Agent 注册
 
@@ -29,7 +29,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 | `id` / `name` / `vendor` | `deva` / `Deva` / `Deva` | Agent 身份；名字在会话选择器里显示 |
 | `agentApiVersion` | `1` | 只实现这一版契约 |
 | `getStatus` | `{ installed: true, version, source: 'plugin' }` | 内置实现，无外部引擎，所以恒为已安装 |
-| `management.settings` | `{ viewId: 'identity' }` | 从宿主 Agent 管理打开身份页；侧栏可切换 MCP 和模型 |
+| `management.settings` | `{ viewId: 'identity' }` | 从宿主 Agent 管理打开身份页；侧栏可切换 MCP、Skill、模型和记忆 |
 | 注册数量 | 1 个：`plugin:deva/deva`（通用，身份可切） | `createAgentDefinition({ identityId })` 仍可造固定身份 Agent，但正常安装只注册通用那一个 |
 | `modes.scoped.protocols` | `chat_completions` / `anthropic_messages` / `codex_responses` | 宿主运行仍为 scoped；跟随会话用注入代理，有自定义地址时由 Deva 直连 Chat Completions |
 | `modes.global` | 省略 | 不使用宿主 global 原生引擎模式 |
@@ -72,7 +72,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 | `save-model-selection` | `{modelRef?,baseUrl,modelName,apiKey?,reasoningEffort?}` | 选择已有的桌面模型，更新所选提供方，或以空 ref 新建独立提供方；地址和模型名均为空可清除默认引用。输入被拒时返回字段级 `error` |
 | `save-persona-model` | `{personaId,modelRef}` | 只改身份文件的 `model`，空 ref 删除覆盖；读回同模型页 |
 
-- 管理员显式指定 `sharedDevaUserId`，只有该账号可访问桌面模型；未授权只显示提示，不读取旧私有路由。路径依次为 `sharedDevaHome`、Studio 进程的 `DEVA_HOME`、`~/.deva`。共享目录和文件必须同 OS 用户、同文件系统，保留 POSIX 归属、安全文件类型和写前原文比对。两端不跨机器自动传输配置。
+- 管理员显式指定 `sharedDevaUserId`，只有该账号可访问桌面模型；未授权只显示提示，不读取旧私有路由。路径依次为 `sharedDevaHome`、Studio 进程的 `AI_UPPER_HOME`、`DEVA_HOME`、`~/.deva`。共享目录和文件必须同 OS 用户、同文件系统，保留 POSIX 归属、安全文件类型和写前原文比对。两端不跨机器自动传输配置。
 - 桌面唯一真源：`config.json.models.providers[].{adapter,apiHost,models[]}`、`activeModelId`、`activeEffort`；模型引用按首个冒号拆开。`personas/*.md` 的有效绑定优先于桌面默认。未选中时不造默认；`scoped` 可跟随 Studio 会话，`global` 无路线时报错。已有明确选择但适配器不是 OpenAI Chat Completions 或无明确地址时，Studio 推理报错，不冒用其它协议。桌面不修改运行中快照，外部保存前请退出桌面 Deva、保存后重新打开。
 - 迁移只对授权账号发生：匹配同地址＋模型的 Desktop provider 时重用；否则导入一个独立提供方。已有有效桌面默认不覆盖，旧选择保留在候选项里；没有有效默认才采用可迁移旧值。迁移成功后删除原私有路由；需要批准的新增地址未经允许时明确报错并保留旧记录。只有旧 Studio 目录 ID、没有可解释的路由时提示重新选择。
 - API Key 存 Studio 服务端用户 + Profile，按 providerId 与规范化 Base URL 绑定；不写 Desktop 配置，不读/解密 Electron safeStorage 明文。省略保留，空串清除；已存在桌面凭据的 provider 更换 URL 被拒。修改环境复用同一 Desktop 路径时，不把旧地址 Key 带到新地址。
@@ -117,14 +117,14 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 | persona 内容 | `<root>/personas/<id>.md`（frontmatter + 正文） |
 | 默认 persona | `<root>/config.json → personas.selected` |
 | 会话选择 | `<root>/config.json → personas.sessionSelected[sessionId]` |
-| MCP | Studio API 为唯一来源；桌面 mcp.json 只读展示 |
+| MCP | 所有者使用桌面与 Studio 合并清单，详见 MCP-MERGED.md |
 | 模型 | `<root>/config.json → models.*` |
 | 密钥 | `<root>/secrets.json`（桌面 safeStorage 加密；0.8.44 起插件**只读**：按 providerId 取密文并按需 DPAPI 解密，明文只在内存、不写回、不落库、不进日志、不回前端） |
 
 规则：旧 `deva-agent/` 整目录备份到 `~/.deva-backups/` 后迁移并删除；插件不创建任何新的 `.deva` 顶层条目；
 `config.json` 顶层浅合并、段内未知键保留；persona 正文只读写唯一文件、不复制；损坏/权限异常明确报错。
 
-宿主的设置 action 打开 `agent-settings` 身份页；三页侧栏及返回入口由宿主渲染。
+宿主的设置 action 打开 `agent-settings` 身份页；五页侧栏及返回入口由宿主渲染。
 不依赖独立导航注册，也不改用户保存的导航偏好；会话 Agent ID 不变。
 新增/编辑按真实调用账号校验：`sharedDevaUserId`（配置时）否则宿主激活插件的账号。
 显示名按 NFKC / 不区分大小写判重，保留原显示文本；名称/描述拒绝换行和控制字符，
@@ -209,7 +209,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 | `web_fetch` | 只允许 http/https，30s 超时，5MB 上限，非文本拒绝；>100000 字符写入 `runtimeDir/web/` 并给出路径 |
 | `ask_user` | 走 `run.interactions.clarify`，一次最多 5 问、每题最多 6 个候选；没有 clarify 时明确报错 |
 | `todo_write` | 整份覆盖 `state.agentSession` 的 `todos`，≤50 条，同一时间最多一个 `in_progress` |
-| `memory_*` | 走 `state.user` 存储（`memory` 命名空间；角色层再按身份 id、项目层再按工作区真实路径哈希分区）。标题 ≤60 字、正文 ≤1500 字，同层同标题视为同一主题（内容相同则幂等成功，不同则要求带 id 更新）；全局与角色 ≤100 条/4000 字索引，项目 ≤60 条/3000 字索引，超限时先自动归纳（见上），归纳失败才拒写 |
+| `memory_*` | 读写桌面共享 memory.json、personas/memory/<id>.json、projects/<key>/memory.json（不写 state.user 副本）。标题 ≤60 字、正文 ≤1500 字，同层同标题视为同一主题（内容相同则幂等成功，不同则要求带 id 更新）；全局与角色 ≤100 条/4000 字索引，项目 ≤60 条/3000 字索引，超限时先自动归纳（见上），归纳失败才拒写 |
 | `browser` | 走 `host.browser`（需 `browser.cdp` 权限）：每次调用 attach → 操作 → release，不长期占用租约；元素编号页面导航后失效并明确提示重新 snapshot；截图写入 `runtimeDir/browser/` |
 | `skill_view` / `skill_manage` | 只走 Studio 技能接口（`host.request`，见下节），不读宿主目录、不猜文件路径；无 `run.host` 时明确报错「没有 Studio 宿主通道」 |
 | `run_subagent` / `send_to_subagent` | 复用 `runAgentTurn` 跑隔离子轮：自己的系统提示词与历史（fork 继承主对话），工具表按类型收窄且剔除交互/派生/记忆写删/技能/待办，MCP 工具全量附加；子轮 `silent`，事件不进主对话流；`depth>0` 拒绝再派生；结论 ≤20000 字符并截断标注；派发记录写 `state.agentSession` 的 `subagents`（最近 20 个），记录里保存的是子轮自己的完整消息数组（含它每轮的结论），续聊据此接上 |
@@ -222,13 +222,13 @@ MCP 页面与运行时均通过 `mcp-merged.mjs` 获取单一清单，宿主 GET
 | RPC | 输入 | 行为 |
 | --- | --- | --- |
 | `get-mcp-servers` | `null` | 读 Studio 已启用/已禁用及默认服务、真实工具数或探测失败位、Deva 勾选；不下发连接配置 |
-| `save-mcp-selection` | `{servers:[name]}` | 当前账号/Profile 的 Deva 勾选，最多 32 项。不存在或宿主已停用的名称拒绝保存；不改宿主启用位 |
+| `save-mcp-selection` | `{servers:[name]}` | 兼容接口：当前账号/Profile 名单，最多 32 项，当前运行时不按此过滤。不存在或宿主已停用的名称拒绝保存；不改宿主启用位 |
 | `get-mcp-server` | `{name}` | 读来自 Studio 的连接详情；env/headers 值只回掩码 |
 | `create-mcp-server` | `{name,config}` | 新增 Studio 服务 |
 | `update-mcp-server` | `{name,config}` | 更新 Studio 服务，env/headers 掩码保留、null 清除 |
 | `set-mcp-server-enabled` | `{name,enabled}` | 更新 Studio 启用位，与保存勾选的作用域不同 |
-| `delete-mcp-server` | `{name}` | 删除 Studio 服务；残留勾选在下一次读取时标记 |
-| `test-mcp-server` | `{name}` | 由 Studio 实测并返回安全的工具名称与描述 |
+| `delete-mcp-server` | `{name}` | 按合并适配器删除桌面及存在的宿主记录 |
+| `test-mcp-server` | `{name}` | 由合并适配器选择宿主探测或插件直连，返回工具名称与描述 |
 
 ## 技能（Skills）
 
@@ -452,7 +452,7 @@ list 省略 scope 时一次返回全局、当前角色、当前项目的 entries
 
 ## MCP 单一来源与桌面兼容
 
-页面与运行时使用同一合并适配器，宿主服务通过官方 API 访问，桌面独有服务由插件管理和连接。显式空勾选不连接服务；读取错误明确返回，不静默回退。
+页面与运行时使用同一合并适配器，宿主服务通过官方 API 访问，桌面独有服务由插件管理和连接。旧空勾选不影响连接，当前仅按 enabled 连接；读取错误明确返回，不静默回退。
 
 桌面与宿主清单合并为 `servers`，不再返回 `desktopCompatibility`。桌面原始扩展数据留在文件，前端只接收可编辑字段与 env/headers 掩码。详见 [MCP-MERGED.md](MCP-MERGED.md)。
 
@@ -493,3 +493,7 @@ SIGKILL/OOM, termination before plugin invocation, unidentified host aborts and 
 incident's lost error remain outside plugin visibility. A failed filesystem/store write
 cannot be promised durable; storage failures emit diagnostics and preserve the original
 run result/error. No signal handler waits for asynchronous writes or extends exit timers.
+
+## 当前字段与存储对照
+
+完整 RPC/工具参数见 [RPC-TOOLS.md](RPC-TOOLS.md)。当前 MCP 合并与 enabled 语义以 [MCP-MERGED.md](MCP-MERGED.md) 为准，旧 selected 字段不影响运行时。记忆共享路径、权限与并发边界见 [README](../README.md#共享记忆与-skill-存储边界)。

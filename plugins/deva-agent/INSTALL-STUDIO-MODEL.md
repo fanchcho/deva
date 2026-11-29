@@ -1,3 +1,5 @@
+> 当前源码版本为 0.8.53（plugin.json/package.json）；五页设置、共享记忆与 MCP 合并行为以 [当前 README](README.md) 为准。本文旧版本、旧安装命令和实机记录为历史排障资料，本次未验证目标设备，不应据此安装旧 tag 或认定当前版本已部署。
+
 # Windows 模型保存修复（0.8.21）
 
 0.8.20 修好了读取，但模型页根据 desktopWriteRequired 禁用保存，后端 sharedDevaPath 仍要求显式 sharedDevaUserId。Windows 无 getuid 已非读取失败原因；Linux 未配置账号也会拒写。正确配置项是 sharedDevaUserId，不是 sharedDevUserId。

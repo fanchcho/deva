@@ -1,4 +1,6 @@
-> 0.8.21 模型保存和当前安装入口见 [模型页修复与安装](INSTALL-STUDIO-MODEL.md)。默认从仓库目录安装；下文旧版本资产仅作历史部署参考。
+> 当前源码版本为 0.8.53（plugin.json/package.json）；五页设置、共享记忆与 MCP 合并行为以 [当前 README](README.md) 为准。本文旧版本、旧安装命令和实机记录为历史排障资料，本次未验证目标设备，不应据此安装旧 tag 或认定当前版本已部署。
+
+> 历史 0.8.21 模型保存与安装记录见 [模型页修复与安装](INSTALL-STUDIO-MODEL.md)。默认从仓库目录安装；下文旧版本资产仅作历史部署参考。
 
 # Windows 上使用 Deva：Electron 桌面端与 Ekko Studio 插件
 

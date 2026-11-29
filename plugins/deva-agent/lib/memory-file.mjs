@@ -1,19 +1,35 @@
-import { join, dirname, isAbsolute } from 'node:path'
-import { homedir } from 'node:os'
-import { readStrictText, writeAtomic, ensurePrivateDirectory } from './deva-fs.mjs'
+import { join, dirname, relative, sep } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { readStrictText, writeAtomic, ensurePrivateDirectory, resolveDevaRoot } from './deva-fs.mjs'
 import { markCorrupt, assertWritable } from './corrupt-files.mjs'
 
 export function sharedMemoryPath(scope, ctx, key) {
-  const root = ctx.config?.sharedDevaHome || process.env.DEVA_HOME || join(homedir(), '.deva')
-  if (!isAbsolute(root)) throw new Error('DEVA_HOME_NOT_ABSOLUTE')
+  const root = resolveDevaRoot(ctx.config)
   if (scope === 'role') {
     const id = ctx.identityId === 'deva' ? 'general' : ctx.identityId
     if (!id) return null
     if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) throw new Error('MEMORY_INVALID_PERSONA')
     return join(root, 'personas', 'memory', `${id}.json`)
   }
-  if (scope === 'project') return key ? join(root, 'projects', key, 'memory.json') : null
+  if (scope === 'project') {
+    if (key && !/^[a-f0-9]{24}$/.test(key)) throw new Error('MEMORY_INVALID_PROJECT')
+    return key ? join(root, 'projects', key, 'memory.json') : null
+  }
   return join(root, 'memory.json')
+}
+
+// 逐层检查共享根及作用域目录，不能仅检查最终文件而穿过中间软链。
+function checkDirectories(path, ctx, create = false) {
+  const root = resolveDevaRoot(ctx.config)
+  const parts = relative(root, dirname(path)).split(sep).filter(Boolean)
+  let directory = root
+  for (const part of ['', ...parts]) {
+    if (part) directory = join(directory, part)
+    if (!create) {
+      try { lstatSync(directory) } catch (error) { if (error.code === 'ENOENT') return; throw error }
+    }
+    ensurePrivateDirectory(directory)
+  }
 }
 
 // Each operation owns its snapshot; compare under the existing file lock before rename.
@@ -22,6 +38,7 @@ export function fileMemoryStore(path, scope, ctx) {
   return {
     path,
     async get() {
+      checkDirectories(path, ctx)
       assertWritable(path)
       raw = readStrictText(path)?.raw ?? null
       try {
@@ -32,7 +49,7 @@ export function fileMemoryStore(path, scope, ctx) {
     },
     async set(_key, entries) {
       if (raw === undefined) await this.get()
-      ensurePrivateDirectory(dirname(path))
+      checkDirectories(path, ctx, true)
       writeAtomic(path, JSON.stringify({ ...document, version: 2, entries }, null, 2), { expectedRaw: raw })
     },
   }

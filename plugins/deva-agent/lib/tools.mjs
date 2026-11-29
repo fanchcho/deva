@@ -452,7 +452,7 @@ export async function executeTool(name, input, ctx) {
       const offset = Number(args.offset ?? 1)
       const limit = Number(args.limit ?? MAX_READ_LINES)
       const start = Math.max(1, Number.isFinite(offset) ? offset : 1)
-      const slice = lines.slice(start - 1, start - 1 + Math.max(1, Number.isFinite(limit) ? limit : MAX_READ_LINES))
+      const slice = lines.slice(start - 1, start - 1 + Math.min(MAX_READ_LINES, Math.max(1, Number.isFinite(limit) ? limit : MAX_READ_LINES)))
       const header = `${rel}（共 ${lines.length} 行，显示 ${start}-${start + slice.length - 1}）`
       return truncate(`${header}\n${numberLines(slice, start)}`)
     }
