@@ -5,7 +5,7 @@
 （Agent 自己的工具表见下文，不属于 `contracts/plugin.json#tools`）；业务数据写在两类地方：身份**内容**是桌面端自己的 `~/.deva/personas/<id>.md` + `config.json` 的
 `personas.*`（见[身份与 persona](#身份与-persona文件deva)）；默认/会话选择写桌面 `config.json → personas.selected/sessionSelected`；Studio MCP 管理走宿主 API，旧 Deva 勾选仅作为兼容状态保存，不参与当前运行时过滤；会话数据写 agent 会话存储（`todos`、`subagents`、附件预算与 checkpoint）。旧 `deva-agent/` 只做一次性迁移备份，不再创建。
 `storage.identity` 只是 0.8.3 的旧记录，仅作 seed 参考。插件的 `configSchema` 定义附件、可选策略和仅管理员可改的自定义模型网络批准列表：
-MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERGED.md)。
+MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-MERGED.md)。
 
 ## 清单
 
@@ -128,7 +128,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 不依赖独立导航注册，也不改用户保存的导航偏好；会话 Agent ID 不变。
 新增/编辑按真实调用账号校验：`sharedDevaUserId`（配置时）否则宿主激活插件的账号。
 显示名按 NFKC / 不区分大小写判重，保留原显示文本；名称/描述拒绝换行和控制字符，
-不接受手填 id。新 id 与桌面相同：最多 40 字符的 ASCII slug（无则 `persona`）+ 8 位随机 hex。
+不接受手填 id。新 id 格式：最多 40 字符的 ASCII slug（无则 `persona`）+ 8 位随机 hex。
 桌面专属字段 `avatar/model/workspace`、未知头部、头像文件不由 Studio 编辑；未设置时采用桌面默认。
 新增若登记写盘失败，尝试撤销本次新文件；若文件已变或撤销失败，明确报部分失败。
 无删除身份 RPC。
@@ -144,15 +144,14 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 - 结束：`finishReason` 为 `stop`（模型自然结束）、`length`（模型侧长度截断，或本轮被判复读后
   截断收尾）或 `tool_limit`（24 步到顶）。
 - 正文兜底：供应商把工具调用漏成正文里的 DeepSeek DSML 标记时，适配器在 `callModel` 这一层扣留该段
-  （`lib/dsml.mjs`，判定与桌面端 `providers/dsml.ts` 一致：只认正文末尾一整段、代码块内不算、只在带工具
+  （`lib/dsml.mjs`：只认正文末尾一整段、代码块内不算、只在带工具
   的请求里启用），解析成 `toolCalls` 并把 `finishReason` 由 `stop` 改为 `tool_calls`；认不出就原样放行。
   参数没写完、或撞上输出长度上限的调用打 `broken` 标记，不回给模型执行，由循环如实回灌「参数残缺」。
 - 用量：只累加模型真实返回的 usage；一次都没返回就省略 `usage`，不虚构数值。
 
 ### 复读检测
 
-流式接收正文与思考时，结尾一旦出现逐字重复的区域（同一段内容原样连续重复，阈值同桌面端
-`apps/desktop/src/main/services/repetition.ts`：重复 ≥4 遍且 ≥250 字符，或 ≥10 遍且 ≥200 字符），
+流式接收正文与思考时，结尾一旦出现逐字重复的区域（同一段内容原样连续重复，阈值为：重复 ≥4 遍且 ≥250 字符，或 ≥10 遍且 ≥200 字符），
 就掐断本步的流（`lib/repetition.mjs`、`lib/loop.mjs`）：
 
 1. 第一次命中：丢弃本步的正文、**整步重试一次**（正文与思考两个通道一样处理）。重试不占用工具
@@ -168,7 +167,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 ### 原地打转检测
 
 连续用**相同参数**调**同一个工具**、且结果（含错误标记）完全一致时（指纹 = sha1(工具名 + 参数 + 错误位 +
-结果），阈值与桌面端 `apps/desktop/src/main/shared/limits.ts` 一致）：
+结果））：
 
 1. 第 3 次（`REPEAT_WARN`）：在该条工具结果后附提醒，要求换做法或基于已有结果收尾。
 2. 第 5 次（`REPEAT_STOP`）：停止执行工具，改发一次收尾请求（`stop` 结束原因），要求说明已完成部分、
@@ -198,8 +197,8 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 `lib/memory.mjs`（`memory_read` / `memory_write` / `memory_delete`）。本轮可用的工具 = 以上工具 + `lib/mcp.mjs`
 从已连接 MCP 服务发现并命名空间化成 `mcp__<服务>__<工具>` 的工具。
 
-超长结果的治理水平与桌面端一致：命令输出与 MCP 结果超过上限时**全文落盘 + 首尾预览**，而不是只留
-开头（`lib/spill.mjs`，对标 `apps/desktop/src/main/services/tool-results.ts`）。落盘文件在
+命令输出与 MCP 结果超过上限时**全文落盘 + 首尾预览**，而不是只留
+开头（`lib/spill.mjs`）。落盘文件在
 `run.paths.runtimeDir/tool-results/`，`read_file` 能直接读回。
 
 | 工具 | 边界 |
@@ -257,7 +256,7 @@ MCP 页面与运行时均通过 `mcp-merged.mjs` 获取单一清单，宿主 GET
 
 ## 子智能体
 
-内置类型与桌面端 `apps/desktop/src/main/services/subagents.ts` 一致：General（`tools: '*'`）、
+内置类型：General（`tools: '*'`）、
 Explore / Research / Plan（只读工具集 `read_file`、`list_dir`、`glob`、`grep`、`web_fetch`、
 `run_command`）、fork（继承本轮历史与系统提示词、同一模型）。工具集只做**收窄**，每次嵌套调用照常
 走同一套工具实现与工作区边界，没有提权；「只读」靠工具表加职责正文约束，不是硬保证（`run_command` 本就能写）。
@@ -265,12 +264,12 @@ Explore / Research / Plan（只读工具集 `read_file`、`list_dir`、`glob`、
 并发：同一步里多个 `run_subagent` 调用会并发跑（`lib/loop.mjs` 的 `PARALLEL_SAFE`），子轮最多 3 个同时执行，
 结论按模型给出的调用顺序回灌；派发记录的「读—改—写」串行化，避免并行回来时互相覆盖。
 
-与桌面端的一处能力差异，必须如实：插件运行期内**没有「子任务结束后唤醒主轮」的通道**，所以
+插件运行期内**没有「子任务结束后唤醒主轮」的通道**，所以
 `run_subagent` 一律前台执行——调用会等子智能体跑完再返回结论。工具描述与系统提示词都写明这一点，
 不提供 `foreground` 参数，也不假装它在后台继续跑。同理，Studio 侧没有 Task 卡，子轮的
 `tool.started` 等事件不外发（`silent`），只有结论回到主轮。
 
-## 尚未提供的桌面端能力
+## 尚未提供的能力
 
 插件内置工具不包含 `present_files`、`create_task`、`propose_agent`、`create_mcp`、`exit_plan`、`tool_search`。
 Studio MCP CRUD 由设置页 RPC 提供，不等同模型工具 `create_mcp`；外部 MCP 工具按其实际发现结果提供，权限由服务决定。
@@ -303,7 +302,7 @@ Agent 会话在 `session.lifecycle` 登记幂等清理函数，与显式 `dispos
 
 当前附带 SDK 1.0.0 与官方 0.8.30 新增的 compression/installGuideUrl 存在差异，未自动升级。
 官方 compression 扩展服务于 Hermes/Ekko 普通单聊；它不提供本插件 Agent 历史的任意改写能力。
-历史附件、持久化契约与密钥编辑已在后续补齐；当前行为、验证和环境限制见 EKKO-COMPLETION-REPORT.md 与 docs/OPERATIONS.md。
+附件、持久化契约与密钥编辑的配置和限制见 [运行说明](OPERATIONS.md)。
 
 ## Studio 0.8.30 兼容校验
 
@@ -311,7 +310,7 @@ MCP/Skill 清单必须包含 servers/skills 数组，支持文件清单必须包
 
 技能清单每轮重新向 Studio 读取，原生页面启停/删除下一轮立即生效；只向提示词注入启用且有效技能的 name 与 description，不缓存正文或复制技能。MCP 每轮取宿主清单最新配置；缺失环境变量（含 HTTP headers）完整列出变量名，HTTP 401/403/404/405 保留可诊断类别，任意 stderr/连接配置不进入日志。
 
-运行日志仅记录 surface、宿主通道是否存在及注入服务名，不记录模型代理凭据、MCP env/headers 或技能正文。页面 RPC 的成功不能证明 Desktop 页面已挂载；需独立 Desktop 授权验收。
+运行日志仅记录 surface、宿主通道是否存在及注入服务名，不记录模型代理凭据、MCP env/headers 或技能正文。
 
 ## 0.8.21 模型写入
 
@@ -443,7 +442,7 @@ Windows 桌面端的 safeStorage **不是**“明文直接 DPAPI 后写盘”。
 list 省略 scope 时一次返回全局、当前角色、当前项目的 entries（各带 scope/scopeLabel）与可用 scopes（scope/label），缺少角色或项目上下文时不虚构该层。旧调用显式传 scope 仍返回该层。save/delete 必须传 scope，并校验条目 ID 与 scope 一致，不能借编辑跨层移动。
 页面只发一次 list 请求并渲染一个列表；列表依次保留三层各自的文件顺序，不合并存储。作用域只在同页编辑器选择/显示，失败保留草稿；每行仅提供编辑，删除在编辑器中确认。损坏任一可用层时整次读取明确失败，不把剩余结果伪装为完整列表。
 条目编辑只传 title/body，新增可选 user/feedback/project/reference；沿用 60/1500 字与 100/60 条、4000/3000 索引预算。
-工具、提示词、归纳与页面共享 lib/memory.mjs：根为 sharedDevaHome、DEVA_HOME、~/.deva，三层路径与桌面一致。
+工具、提示词、归纳与页面共享 lib/memory.mjs：根为 sharedDevaHome、DEVA_HOME、~/.deva；三层文件为 `<root>/memory.json`、`<root>/personas/memory/<personaId>.json`、`<root>/projects/<key>/memory.json`。
 未知 JSON 字段和未修改条目顺序保留。读改写快照在文件锁内比对，冲突明确拒绝；writeAtomic 使用独占临时文件、fsync、rename。
 坏 JSON、空文件或损坏条目进入只读保护，不覆盖原件；修复文件后重启插件。
 旧 state.user memory 命名空间原样保留且不再读取或写入；页面「旧记忆数据」折叠说明保留未自动合并及回滚方法。

@@ -1471,14 +1471,8 @@ function prettyConfig(name, config) {
   return JSON.stringify(config ? { [name]: config } : {}, null, 2)
 }
 
-/** 新增时的占位模板，与 Studio 弹窗的默认文本一致。 */
-const NEW_CONFIG_TEMPLATE = `{
-  "local-tools": {
-    "command": "node",
-    "args": ["server.mjs"],
-    "enabled": true
-  }
-}`
+/** 新增时保持空配置，由用户填写服务。 */
+const NEW_CONFIG_TEMPLATE = '{}'
 
 // This stays in the self-contained Blob module. Never log input values or arbitrary page text.
 export function probeLabel(node) {

@@ -48,7 +48,7 @@ Studio 选中 Agent「Deva」并选模型
 
 模型页读取桌面模型与身份绑定，按当前调用账号及配置所有者边界展示；明确配置的 `sharedDevaUserId` 优先。写入与直连路由授权由 `sharedDevaWritePath` 检查：未配置 owner 时仅激活账号、默认本机 `~/.deva` 且文件路径检查通过时允许；其它共享目录需显式 owner。网络批准与本地保存分离，只有实际访问本机/内网/HTTP 地址需要 `modelTrustedBases` 精确批准。无权限、失效引用和读取异常分别展示，不承诺任意账号都能镜像。
 
-共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型安装与历史排障记录](INSTALL-STUDIO-MODEL.md)。
+共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型配置与故障排查](INSTALL-STUDIO-MODEL.md)。
 
 Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。无桌面路由时，`scoped` 仍用宿主会话模型；`global` 需要可用的桌面路由。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
 
@@ -99,7 +99,6 @@ Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。�
 | 会话里换身份 | 输入框发 `@deva:xiaomajiang 你的问题` 或 `deva:identity xiaomajiang` | 只影响当前会话 |
 | 改默认 | **Studio → Agent 管理 → Deva → 设置 → 身份**，或用下面的 RPC | 与桌面共用的 Deva 默认值 |
 
-
 备注：带斜杠的 `/deva:identity` 会被 Studio 当内置命令拦截（宿主的命令面板只认自己的列表），
 所以输入框里请用不带斜杠的 `deva:identity …` 或 `@deva:<id>` 前缀；斜杠形式只在插件
 `invoke` 接口（`kind:"command"`）里直接调用。
@@ -114,11 +113,10 @@ MCP 工具的权限由对应服务决定，文件工具的路径校验不会限�
 结果按模型给出的调用顺序回灌。
 
 同一个工具用相同参数反复调用、结果又始终不变时，第 3 次起在该条工具结果后附提醒，第 5 次起停止执行工具、
-改发一次收尾请求让模型说明卡在哪里（阈值与桌面端 `shared/limits.ts` 一致）。收尾请求里模型若仍给工具调用，
+改发一次收尾请求让模型说明卡在哪里。收尾请求里模型若仍给工具调用，
 一律不执行并如实回灌「已停止」，历史里不留悬空的工具调用。
 
-模型流里漏出的 DeepSeek DSML 工具调用会在正文层被扣留并解析回真正的工具调用（`lib/dsml.mjs`，规则与桌面端
-`providers/dsml.ts` 一致）：只认正文末尾的一整段、代码块里的不算、只在带工具的请求里启用；参数没写完的调用
+模型流里漏出的 DeepSeek DSML 工具调用会在正文层被扣留并解析回真正的工具调用（`lib/dsml.mjs`）：只认正文末尾的一整段、代码块里的不算、只在带工具的请求里启用；参数没写完的调用
 打上 broken 标记，不执行并如实告知，而不是当成一次成功的写入。
 
 插件 Gemini 适配器会把收到的思考签名原样回放，取不到时补
@@ -126,7 +124,7 @@ MCP 工具的权限由对应服务决定，文件工具的路径校验不会限�
 并行调用按 id 归位，避免参数被拼成一串坏 JSON。
 
 模型输出退化、结尾开始逐字复读时，本轮会掐断这一步的流并重试一次；重试后仍复读就截到第一次重复处收尾
-（`finishReason: length`，回复末尾说明原因）。判定阈值与桌面端一致，带序号的列表、逐行不同的表格不误伤。
+（`finishReason: length`，回复末尾说明原因）。带序号的列表、逐行不同的表格不误伤。
 宿主没有 `stream_reset` 事件，已经发出的增量无法撤回，界面预览在最终结果覆盖前会短暂留着重复段。
 
 ### 技能与子智能体的边界
@@ -135,21 +133,21 @@ MCP 工具的权限由对应服务决定，文件工具的路径校验不会限�
   已启用技能的 name + description 按会话缓存（`skill_manage` 成功后下一轮立即重读，外部改动最多延迟 30 秒），
   模型命中后用 `skill_view` 取全文。该接口只能写 SKILL.md 正文，**不能写支持文件**；内置技能只读。
   失败时把宿主原始报错交回模型，不缓存失败提示，下一轮重试。
-- **子智能体**与桌面端同一套类型（General / Explore / Research / Plan / fork），工具表只做收窄。
+- **子智能体**支持 General / Explore / Research / Plan / fork，工具表只做收窄。
   插件运行期内没有「子任务结束后唤醒主轮」的通道，所以 `run_subagent` **一律前台执行**：等它跑完
   再返回结论，不提供 `foreground` 参数，也不假装它在后台继续跑。子轮事件不外发（Studio 没有 Task 卡），
   只有结论回到主轮；派发记录存在本会话，供 `send_to_subagent` 续聊（最近 20 个）。
 
-### 与桌面端仍有的能力差异
+### 未提供的能力
 
 插件没有内置 `present_files`、`create_task`、`propose_agent`、`create_mcp`、`exit_plan`、`tool_search`。
 其中 MCP 服务的新建、编辑、启停、删除可在插件设置页通过 Studio RPC 完成，但不是名为 `create_mcp` 的模型工具。
 当前 Agent SDK 没有改写宿主历史的通道，插件不会执行宿主侧历史压缩或清理旧工具结果；`compressing` 状态不代表历史已被修改。
-记忆 v1 条目在读取时兼容为 v2，尚无 `memory-tidy` 后台模型迁移。这些能力差异不由测试通过数代表已补齐。
+记忆 v1 条目在读取时兼容为 v2，尚无 `memory-tidy` 后台模型迁移。
 
-## 身份与 `~/.deva`（与桌面同构）
+## 身份与 `~/.deva`
 
-`~/.deva` 使用桌面兼容布局；缺失的配置及记忆文件可按操作创建，不另建插件专有记忆目录：
+`~/.deva` 中的配置及记忆文件可按操作创建：
 `config.json`、`personas/`、`mcp.json`、`skills/`、`data/`、`secrets.json`、`read-state.json`、`memory.json`、`projects/` 等。
 
 | 数据 | 桌面位置（插件同读同写） |
@@ -207,8 +205,8 @@ MCP 列表返回 `{servers,selected}`；servers 除 name/transport/managed/enabl
 
 记忆目录逐层检查，拒绝作用域中间软链；文件拒绝软链/硬链/错误所有者。POSIX 目录 0700、写入文件 0600；坏 JSON/坏条目只读保护，恢复原文件后重启插件再操作。写入用独占临时文件、fsync、锁内原文比对及 rename，陈旧快照返回并发错误。此锁只协调采用同一协议的写入者，不宣称与任意桌面外部写进程形成跨应用事务。
 
-Skill 页通过 Studio API 操作技能，不自行保存正文副本，也不自行修改桌面 `config.json.skills.enabled`。注册 Deva 外部目录只把解析后的 `<root>/skills` 追加到宿主目录列表，不创建文件、不授予访问权限。正文/支持文件的落盘、权限、软链和路径越界校验由宿主负责；当前插件只将文件路径作为 query 参数传递，不能用本地单测证明真实宿主文件边界。支持文件只读；启停后再次读取 enabled 验证。内置与 external 的编辑限制由宿主返回，插件不绕过。
-## 开发与验收
+Skill 页通过 Studio API 操作技能，不自行保存正文副本，也不自行修改桌面 `config.json.skills.enabled`。注册 Deva 外部目录只把解析后的 `<root>/skills` 追加到宿主目录列表，不创建文件、不授予访问权限。正文/支持文件的落盘、权限、软链和路径越界校验由宿主负责；当前插件只将文件路径作为 query 参数传递。支持文件只读；启停后再次读取 enabled 验证。内置与 external 的编辑限制由宿主返回，插件不绕过。
+## 开发检查
 
 ```bash
 cd plugins/deva-agent
@@ -217,10 +215,8 @@ export TMPDIR="$PWD/../../out/agent-tmp/readme-check"
 # 测试 helper 按进程创建隔离 DEVA_HOME；避免继承真实应用目录覆盖。
 unset DEVA_HOME
 node scripts/plugin-harness.mjs check   # 清单/契约/i18n/文档/SDK 完整性
-node --test tests/*.test.mjs            # 438 个用例（本次源码核查实测；包含 3 项记忆路径/权限与 1 项读取行数上限回归）
+npm test
 ```
-
-测试全部离线：假网关在 `127.0.0.1` 上回放 SSE，不访问真实模型、不读用户目录。
 
 ## 安装到 Studio
 
@@ -234,11 +230,10 @@ node --test tests/*.test.mjs            # 438 个用例（本次源码核查实�
 - `docs/CONTRACTS.md`：本插件的运行契约（输入、事件、结果、模型代理、失败行为）
 - `sdk/src/*.ts`：宿主类型（`agents.ts` 是 AgentDefinition / AgentRunContext 的准确定义）
 
-### Ekko 规范核对与发布内容
+### SDK 与发布内容
 
 本插件以 Studio SDK v1 的 Agent 运行时为接入点。官方开发手册：
 https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e6dd36944/docs/plugins.md 。
-历史逐章审计保存在原工作区，未随发布；剩余兼容性/产品决策不能由单测通过替代。
 
 `package.json.files` 列出发布所需入口、运行模块、身份、契约、SDK（含许可/署名）、文档与测试；
 本地证据、审计报告、临时缓存和基线副本不进入 npm 包。安装使用已构建的 `.mjs`，不依赖宿主执行安装脚本。
@@ -248,7 +243,7 @@ https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e
 
 历史附件与本轮附件统一做授权根/预算/过期校验；二进制仅返回明确的 metadata_only 和绝对路径。MCP 配置编辑对 env/headers 采用固定掩码：未改保留、新字符串替换、null 清除。Agent 已实现 checkpoint 恢复，完成调用不重放，结果未知时先核对。
 
-插件设置新增附件预算与显式授权根；高风险工具审批和 Hermes/Ekko 普通单聊 compression **默认关闭**。后者运行时探测宿主接口，不改变 Deva 的历史。详细默认值、错误码、迁移、审批覆盖面、恢复限制与发布条件见 [运行说明](docs/OPERATIONS.md)。本次仅验证插件逻辑与 DOM 断言，真实 Studio/Desktop 挂载未验证。
+插件设置新增附件预算与显式授权根；高风险工具审批和 Hermes/Ekko 普通单聊 compression **默认关闭**。后者运行时探测宿主接口，不改变 Deva 的历史。详细默认值、错误码、迁移、审批覆盖面、恢复限制与发布条件见 [运行说明](docs/OPERATIONS.md)。
 
 ## Skill 设置页
 
@@ -262,7 +257,7 @@ MCP 汇总分别为总计、已启用、Studio 托管、工具数；托管是宿
 外部目录注册只保存目录清单，不创建目录或技能，也不保证索引成功。请核对目录 exists/isDir 警告与技能列表。实际外部来源可提供 `sourcePath`（来源根目录，不是 SKILL.md 文件路径），页面按宿主原值展示。支持文件只能位于 references/、templates/、scripts/、assets/ 下；技能根目录的其它文件不会列出且读取会被拒绝。
 安装成品应先解压，选择包含 plugin.json/package.json 的 package 目录作为安装来源；不能把 zip/tgz 路径直接作为来源。安装后重新加载设置页面，才能让已有界面重新读取包含 Skill 页的 manifest/client；服务端热装不代表其他设备已经加载新页面。
 
-历史 Studio 0.8.32 验收记录（本次未重测，不作为当前宿主承诺）：有效外部目录可以索引 external 技能，正文、references 下支持文件与启停可用；停用后条目仍在清单，enabled=false。外部技能通过宿主 PUT 编辑或 DELETE 删除均返回 400（仅 local 技能可编辑/删除），应在来源目录维护。新建接口没有已确认的目标目录参数，插件不提供向指定外部目录新建文件的能力。
+external 技能可读取正文及 references 下的支持文件；停用后条目仍在清单，enabled=false。外部技能应在来源目录维护；编辑/删除限制由宿主返回。新建接口没有已确认的目标目录参数，插件不提供向指定外部目录新建文件的能力。
 
 ## 按需生产分发包
 

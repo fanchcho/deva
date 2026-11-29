@@ -28,7 +28,6 @@
 - 修掉错误归因：`platform-unsupported` 不再被解释成「服务端不在那台 Windows 上」；darwin 失败按钥匙串真实原因给码（`mac-keychain-item-missing` / `mac-keychain-denied` / `mac-keychain-no-session` / `mac-keychain-timeout` / `mac-keychain-tool-missing` / `mac-keychain-error` / `mac-key-mismatch` / `mac-ciphertext-truncated` / `mac-unsupported-format`）。
 - 修掉 `aclReadable:false` 的误判：非 Windows 平台改用真实可读性 + uid 判定（macOS 上 mode=600 且同用户应判为可读），不再拿 Windows ACL 口径套 POSIX。
 - 安全边界不变：明文只留内存（TTL + 上限），不写回 `~/.deva`、不进插件状态、不进日志、不回前端；插件侧 Key 优先，手填可覆盖；账号级 `state.user` 凭据作用域保持（换 Profile/重启仍可读）。
-- 新增 `lib/macos-keychain.mjs` 与 `tests/macos-keychain.test.mjs`（12 条注入式夹具：v10 正确解出、错 key、截断、无条目、拒绝授权、无会话、超时、非 v10、自检往返、非 darwin 不执行命令、失败分类、底层辅助函数）。
 
 # 0.8.47
 
@@ -82,4 +81,3 @@
 
 - 获取模型列表一次读取桌面配置并刷新远端，合并去重；远端失败保留本地候选。
 - 候选以普通按钮展示，原生选择器保留在折叠区。顶部保留版本、计数、阶段与失败摘要。
-

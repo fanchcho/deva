@@ -1,17 +1,6 @@
-> 当前源码版本为 0.8.53（plugin.json/package.json）；五页设置、共享记忆与 MCP 合并行为以 [当前 README](README.md) 为准。本文旧版本、旧安装命令和实机记录为历史排障资料，本次未验证目标设备，不应据此安装旧 tag 或认定当前版本已部署。
-
-> 历史 0.8.21 模型保存与安装记录见 [模型页修复与安装](INSTALL-STUDIO-MODEL.md)。默认从仓库目录安装；下文旧版本资产仅作历史部署参考。
-
 # Windows 上使用 Deva：Electron 桌面端与 Ekko Studio 插件
 
-核验日期：2026-11-25。**Deva 桌面端、Ekko Studio Windows 宿主、Deva Agent 插件是三个不同产物。**
-
-| 载体 | 源码支持 | 有构建产物 | 实际验证过 |
-| --- | --- | --- | --- |
-| Deva Electron | 有 Windows x64 打包链：根 `package.json:25` → `apps/desktop/package.json:19–22` → `apps/desktop/electron-builder.yml:36–62`（NSIS + ZIP）；`.github/workflows/release.yml:28–33,65–82` 在 Windows runner 构建。 | [官方 Deva v0.1.17](https://github.com/sqfcyily/deva/releases/tag/v0.1.17) 有 `Deva-0.1.17-setup.exe`、`Deva-0.1.17-portable.zip` 和更新元数据。 | **Windows 真机安装、启动、源码打包、更新、卸载未实测。** 仅核对发行资产和代码。 |
-| Ekko Studio Windows 宿主 + Deva Agent | Studio 有 Windows Electron 和 npm Web CLI，插件安装器能走 Windows 原生绝对路径；Deva 有可复制的 JS 成品，但 Bash、MCP、共享模型有边界。 | [官方 Studio v0.8.30](https://github.com/EKKOLearnAI/ekko-studio/releases/tag/v0.8.30) 有 x64、arm64 两个 Windows exe；插件另为有 manifest 的 JS 成品，不是 Windows 专用 exe。 | **Windows 宿主和插件未实测。** 本轮同版本 Linux Studio 真实 API 已测本地目录安装、启用、升级、回滚。 |
-
-本轮发行资产证据：Deva（历史临时证据已于 2026-11-29 清理） · Studio（历史临时证据已于 2026-11-29 清理）。以下 PowerShell 步骤按源码和资产编写，**均未在 Windows 实际执行**。
+Deva 桌面端、Ekko Studio Windows 宿主、Deva Agent 插件是三个不同产物。下列桌面端与宿主命令使用固定版本；插件使用按需生成的固定包，版本以包内清单为准。
 
 ## A. Deva Electron 桌面端
 
@@ -94,9 +83,9 @@ Invoke-RestMethod 'http://127.0.0.1:8648/health' | Select-Object status,webui_ve
 建议在 Linux/WSL 或有构建条件的主机按 [INSTALL.md](INSTALL.md) 生成并校验 tgz，再传到 Windows 宿主。浏览器所在电脑和服务端不是同一个概念。PowerShell 在服务端做：
 
 ```powershell
-$tgz = Join-Path $env:USERPROFILE 'Downloads\studio-plugin-deva-0.8.17.tgz'
+$tgz = Join-Path $env:USERPROFILE 'Downloads\studio-plugin-deva.tgz'
 Get-Command tar.exe -ErrorAction Stop
-$out = Join-Path $env:LOCALAPPDATA 'DevaStudioPackages\0.8.17'
+$out = Join-Path $env:LOCALAPPDATA 'DevaStudioPackages\current'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 tar.exe -xzf $tgz -C $out
 if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
@@ -105,7 +94,7 @@ Get-Item (Join-Path $source 'plugin.json'),(Join-Path $source 'package.json'),(J
 $source
 ```
 
-在 Studio「插件中心 → 安装插件」粘贴最后打印的 `C:\…\package`，确认信任、安装，再启用。**输入是目录绝对路径，不是浏览器上传 tgz。** 到 Agent 管理检查 Deva 和版本，登录态点击未实测。也可从有安装器源码的目录，用 `node scripts/install-deva-agent.mjs --package "$source"`（配置 `STUDIO_URL` 和目标超管凭据），随后加 `--check`；此分支不启动 npm。Windows 未实测。
+在 Studio「插件中心 → 安装插件」粘贴最后打印的 `C:\…\package`，确认信任、安装，再启用。**输入是目录绝对路径，不是浏览器上传 tgz。** 到 Agent 管理检查 Deva 和版本。也可从有安装器源码的目录，用 `node scripts/install-deva-agent.mjs --package "$source"`（配置 `STUDIO_URL` 和目标超管凭据），随后加 `--check`；此分支不启动 npm。
 
 用 Web CLI 的 loopback 端口时，PowerShell API 方案如下（替换地址及超管名；Electron 或远程 Studio 用实际地址）。口令仅在子进程环境中短暂使用，不写盘，不在开启会话追踪时输入：
 
@@ -124,11 +113,11 @@ try {
 }
 ```
 
-本仓库安装器的 `--ref` 直接 spawn `npm`，没有 `npm.cmd` 适配，且 prepack 测试可能依赖 Bash（`scripts/install-deva-agent.mjs:48–56,88–112`）；不要把 Windows 原生从 ref 构建当已验证。Studio 宿主自身对远端 npm 安装使用 Windows shim，二者不是同一代码：[官方 installer.ts:43–67](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L43-L67)。
+本仓库安装器的 `--ref` 直接 spawn `npm`，没有 `npm.cmd` 适配，且 prepack 测试可能依赖 Bash（`scripts/install-deva-agent.mjs:48–56,88–112`）；Windows 安装优先使用 --package 成品目录。Studio 宿主自身对远端 npm 安装使用 Windows shim，二者不是同一代码：[官方 installer.ts:43–67](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L43-L67)。
 
 ### 3. 设置、升级和卸载
 
-- **模型**：下文安装步骤按 0.8.17 写成。0.8.18 取消私有模型配置；桌面共享要求 Studio 能校验 POSIX 文件归属，本轮未启用或验收 Windows 共享模型。不要把旧「私有直连」操作当成 0.8.18 的配置方式。
+- **模型**：配置所有者、模型地址批准和密钥故障处理见 [模型配置](INSTALL-STUDIO-MODEL.md)。
 - **身份**：从 Deva 身份页添加，或迁入审阅过的 Markdown；宿主运行用户决定 home；别照搬 Linux 工作区绝对路径。**MCP**：按目标机重填 stdio 程序和参数，优先原生 exe（或 `node.exe` 加已安装脚本），也可配置 Streamable HTTP；不要假定 `npx.cmd` 可被无 shell 的 spawn 直接执行。秘密通过目标环境和适当的凭据方案配置，不复制整份 MCP 文件。
 - 保留旧版可信成品。升级用插件详情的「升级」，指定预制新目录并再次确认信任；「重载」不取新版本。检查版本、active/enabled 以及 registry revision。回滚用插件中心「回滚」或重新安装可信旧目录。卸载在插件中心操作，不手改注册表，不假定删掉 Profile 数据。宿主自身卸载分开：桌面安装版走 Windows 设置，Web CLI 先 `ekko-studio-web.cmd stop` 再 `npm.cmd uninstall -g ekko-studio`。不混用生产数据目录试验。
 
@@ -136,8 +125,6 @@ try {
 
 | 检查项 | 结论 |
 | --- | --- |
-| Home、APPDATA、盘符 | 桌面用 Electron `app.getPath('home')`（`apps/desktop/src/main/services/config.ts:17–31`），插件用 `sharedDevaHome > DEVA_HOME > homedir()/.deva`（`lib/deva-fs.mjs:29–38`）。不是 APPDATA 默认根；旧 Electron `userData` 是密文迁移来源。用 `C:\Deva\package`，不是盘符相对 `C:Deva\package`；Linux 上 Node 的 win32 路径模拟（历史临时证据已于 2026-11-29 清理）分别返回 true / false。避免只差大小写的 ID；JS 字符串匹配与 Windows 常见文件系统大小写规则不可等同。 |
-| 权限、原子写 | 插件仅在有 UID 的平台检查 owner/chmod，Windows 要靠 NTFS ACL，不能宣称 `0700/0600` 等价。入口/链接检查及同目录临时文件、fsync、rename 见 `lib/deva-fs.mjs:50–145`；桌面写入见 `apps/desktop/src/main/services/atomic-write.ts:10` 起。Windows 句柄占用、junction、网络盘与 ACL 未实测。 |
+| Home、APPDATA、盘符 | 桌面用 Electron `app.getPath('home')`（`apps/desktop/src/main/services/config.ts:17–31`），插件用 `sharedDevaHome > DEVA_HOME > homedir()/.deva`（`lib/deva-fs.mjs:29–38`）。不是 APPDATA 默认根；旧 Electron `userData` 是密文迁移来源。用 `C:\Deva\package`，不是盘符相对 `C:Deva\package`。避免只差大小写的 ID；JS 字符串匹配与 Windows 常见文件系统大小写规则不可等同。 |
+| 权限、原子写 | 插件仅在有 UID 的平台检查 owner/chmod，Windows 要靠 NTFS ACL，不能宣称 `0700/0600` 等价。入口/链接检查及同目录临时文件、fsync、rename 见 `lib/deva-fs.mjs:50–145`；桌面写入见 `apps/desktop/src/main/services/atomic-write.ts:10` 起。Windows 句柄占用、junction、网络盘与 ACL 可能影响文件访问，需按目标系统权限处理。 |
 | Shell 与程序启动 | 桌面优先 Git for Windows 的 Bash，缺失回落 cmd（`apps/desktop/src/main/services/exec-policy.ts:12–60`）；插件 `lib/tools.mjs:568–594` 直接 `bash -lc`，Windows 有 taskkill 分支但没有 cmd 回落；须从实际 Studio 服务 PATH 找到 Bash。插件 stdio 直接 spawn 命令（`lib/mcp.mjs:235`）。 |
-
-**未实测：** Windows PowerShell 执行、安装器/ZIP 启动、原生源码打包、登录态插件 UI、Windows 下 npm 子进程/Bash/MCP 与文件权限、Windows 上实际升级和回滚，以及真实第二台设备。Linux 对照不能代替这些项目。
