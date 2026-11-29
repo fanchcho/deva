@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
+process.on('uncaughtException', error => {
+  console.error(error)
+  if (process.env.GITHUB_ACTIONS) console.log(`::error title=Docker assertion::${String(error.stack || error).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`)
+  process.exit(1)
+})
+
 const dir = '.tmp/docker-ci'
 fs.mkdirSync(dir, { recursive: true })
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
