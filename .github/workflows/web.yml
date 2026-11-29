@@ -17,9 +17,36 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check:versions
       - run: pnpm typecheck
+      - run: pnpm --filter @deva/web typecheck
+      - run: pnpm test:desktop
       - run: pnpm --filter @deva/web lint
       - run: pnpm --filter @deva/web test
       - run: pnpm build:web
       - run: pnpm --filter @deva/web test:build
       - run: node apps/web/test/http-smoke.mjs
+
+  linux-package:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Verify Linux packages without publishing
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --linux AppImage deb --x64 --publish never
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-package-verification
+          path: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+          if-no-files-found: error
