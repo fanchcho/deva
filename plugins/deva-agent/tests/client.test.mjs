@@ -106,7 +106,7 @@ test('model discovery selects explicit limits, retains manual input, and shows e
   assert.equal(saved[0].maxInput, 0)
   await fetch.onclick()
   select.value = 'unknown-length'; select.onchange()
-  assert.ok(findAll(root, n => n.textContent.includes('未提供')).length)
+  assert.ok(findAll(root, n => n.type === 'number' && n.placeholder.includes('未提供')).length)
   await save.onclick()
   assert.equal(saved[1].contextWindow, 0)
   model.value = 'manually-entered'; model.oninput()
@@ -309,7 +309,7 @@ test('model view displays the admin network gate without a self-approval checkbo
     assert.equal(address.value, 'http://127.0.0.1:9/v1')
     assert.equal(address.ariaInvalid, 'true')
     assert.notEqual(shown.textContent, 'server zh')
-    if (locale === 'zh') assert.match(shown.textContent, /Studio 管理员批准/)
+    if (locale === 'zh') assert.match(shown.textContent, /Studio 管理员.*modelTrustedBases/)
     assert.deepEqual(ctx.notices.at(-1), [shown.textContent, 'error'])
     assert.equal(calls.at(-1).allowNonPublic, undefined)
   }
@@ -386,7 +386,7 @@ test('model view shows an old catalog selection as inactive without populating t
   assert.ok(findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number'].includes(node.type)).every(input => !input.value))
 })
 
-test('model settings show the shared file and per-app credential warning in each locale', async () => {
+test('model diagnostics retain the file path without a cross-app introduction in each locale', async () => {
   for (const locale of ['en', 'zh', 'zh-TW', 'ja', 'ko', 'fr', 'es', 'de', 'pt', 'ru', 'ar', 'tr']) {
     const get = async name => {
       assert.equal(name, 'get-model-selection')
@@ -396,7 +396,7 @@ test('model settings show the shared file and per-app credential warning in each
     const texts = findAll(root, node => node.textContent).map(node => node.textContent).join(' ')
     assert.match(texts, /\/fixture\/\.deva\/config\.json/)
     assert.ok(!texts.includes('undefined'))
-    if (locale === 'en') assert.match(texts, /Desktop key read-only/)
+    if (locale === 'en') assert.doesNotMatch(texts, /Quit Desktop|Desktop key read-only/)
   }
 })
 
@@ -634,7 +634,7 @@ test('model view renders the real desktop custom provider instead of "no default
     assert.equal(model.value, 'cn:deepseek-v4.1-flash', `${locale}: 模型名要回填`)
     // 关键反向断言：状态行不能再出现“未选择默认模型”；空态占位项本身留在下拉里是正常的，
     // 但它必须没被选中。判定看「选中的值 + 状态行」，不看整棵树的文本。
-    const [status] = findAll(root, node => node.className === 'deva-status' && node.textContent)
+    const [status] = findAll(root, node => node.className === 'deva-status')
     assert.equal(status.textContent.includes('No Desktop default selected'), false, `${locale}: 状态行误报未选择`)
     assert.equal(status.textContent.includes('Desktop has no default model'), false, `${locale}: 状态行误报桌面无模型`)
     const texts = findAll(root, node => node.textContent).map(node => node.textContent).join(' ')
@@ -659,26 +659,26 @@ test('model view separates "desktop has no model" from "reference is broken"', a
   const base = { baseUrl: '', modelName: '', hasApiKey: false, legacyNeedsSetup: false, desktopConfigPath: '/srv/.deva/config.json' }
   const emptyRoot = await mountPage(fakeContext('zh', async () => ({ ...base, desktopModels: [] }), { view: 'model' }))
   const emptyText = findAll(emptyRoot, node => node.textContent).map(node => node.textContent).join(' ')
-  assert.match(emptyText, /桌面端还没有默认模型/)
+  assert.match(emptyText, /请选择模型，或新增提供方/)
 
   const brokenRoot = await mountPage(fakeContext('zh', async () => ({ ...base, desktopModels: [], unresolvedModelRef: 'ghost:g1' }), { view: 'model' }))
   const brokenText = findAll(brokenRoot, node => node.textContent).map(node => node.textContent).join(' ')
   assert.match(brokenText, /ghost:g1/)
   assert.equal(findAll(brokenRoot, node => node.tag === 'select')[0].value, 'ghost:g1')
-  assert.equal(/桌面端还没有默认模型/.test(brokenText), false, '引用失效不能说成“没有选择”')
+  assert.equal(/请选择模型，或新增提供方/.test(brokenText), false, '引用失效不能说成“没有选择”')
 })
 
  test('read-only model mirror displays route while disabling writes', async () => {
   const root = await mountPage(fakeContext('zh', async () => ({ baseUrl: 'http://127.0.0.1:7863/v1', modelName: 'cn:m', modelRef: 'custom:cn:m', providerName: 'cpa', desktopWriteRequired: true, desktopWriteMessage: '只读模式 userId=2 sharedDevaUserId=1；修改后重新打开模型页', hasApiKey: false, legacyNeedsSetup: false }), { view: 'model' }))
   assert.equal(findAll(root, node => node.tag === 'select')[0].value, 'custom:cn:m')
   assert.equal(findAll(root, node => node.tag === 'button' && node.textContent === '保存')[0].disabled, true)
-  assert.match(findAll(root, node => node.textContent).map(node => node.textContent).join(' '), /只读模式/)
+  assert.match(findAll(root, node => node.textContent).map(node => node.textContent).join(' '), /只读：/)
 })
 
 test('authorized desktop model remains saveable while network approval is pending', async () => {
   const root = await mountPage(fakeContext('zh', async () => ({ baseUrl: 'http://127.0.0.1:7863/v1', modelName: 'cn:m', modelRef: 'custom:cn:m', providerName: 'cpa', desktopWriteRequired: false, needsNetworkApproval: true, hasApiKey: false, legacyNeedsSetup: false }), { view: 'model' }))
   assert.equal(findAll(root, node => node.tag === 'button' && node.textContent === '保存')[0].disabled, false)
-  assert.match(findAll(root, node => node.textContent).map(node => node.textContent).join(' '), /modelTrustedBases/)
+  assert.doesNotMatch(findAll(root, node => node.textContent).map(node => node.textContent).join(' '), /modelTrustedBases/)
 })
 
 test('new provider cancel restores the desktop route without saving or exposing a key', async () => {
@@ -865,18 +865,18 @@ test('model page shows the key source status only, never a value, and separates 
     desktopModels: [{ ref: 'p:m', baseUrl: 'https://example.com/v1', modelName: 'm', providerId: 'p' }],
     desktopConfigPath: '/fixture/.deva/config.json', desktopConfigExists: true,
   }
-  // ① 桌面来源：显示「已设置（桌面端 Secrets，只读）」，且正文里不出现任何密钥值。
+  // 两种密钥来源均仅显示最短状态，正文不出现密钥值。
   const desktopKey = 'desktop-secret-value-should-never-render'
   const root = await mountPage(fakeContext('zh', async () => ({ ...base, hasApiKey: true, keySource: 'desktop', keySourceReadOnly: true }), { view: 'model' }))
   const key = findAll(root, node => node.type === 'password')[0]
-  // 输入框占位只给短状态；完整来源在状态行（两处都不含值）。
+  // 输入框和状态均不包含密钥值。
   assert.equal(key.placeholder, '已设置')
-  assert.match(findAll(root, node => node.className === 'deva-status')[0].textContent, /已设置（桌面端 Secrets，只读）/)
+  assert.match(findAll(root, node => node.className === 'deva-status')[0].textContent, /^已设置$/)
   const texts = findAll(root, node => node.textContent).map(node => node.textContent).join(' ')
   assert.equal(texts.includes(desktopKey), false)
-  // ② 插件来源：文案不同。
+  // 插件来源使用同一短状态。
   const pluginRoot = await mountPage(fakeContext('zh', async () => ({ ...base, hasApiKey: true, keySource: 'plugin' }), { view: 'model' }))
-  assert.match(findAll(pluginRoot, node => node.className === 'deva-status')[0].textContent, /已设置（插件）/)
+  assert.match(findAll(pluginRoot, node => node.className === 'deva-status')[0].textContent, /^已设置$/)
   // ③ 三种「没有 Key」的原因各说一件不同的事，不是同一句「未设置」。
   const kinds = [
     [{ hasApiKey: false, keyProblem: '插件侧和桌面端都没有 providerId=p 的密钥；桌面 secrets.json 已读取但没有这一条（C:\\Users\\x\\.deva\\secrets.json，条目=2）。' }, /都没有 providerId=p 的密钥/],
@@ -899,7 +899,7 @@ test('model page warns that a successful /models fetch does not prove chat works
   const fetch = findAll(page, node => node.tag === 'button' && node.textContent === '刷新远端模型列表')[0]
   await fetch.onclick()
   const texts = findAll(page, node => node.textContent).map(node => node.textContent).join('\n')
-  assert.match(texts, /列表成功只说明该地址允许匿名读取模型清单，不能证明对话可用/)
+  assert.match(texts, /未设置 Key；请填写后重试对话/)
   assert.equal(/不需要\s*Key|无需鉴权/.test(texts), false)
   const rejected = await mountPage(fakeContext('zh', async name => {
     if (name === 'get-model-selection') return current
@@ -1060,4 +1060,37 @@ test('memory appearance uses host tokens without literal colors and defines focu
   assert.match(css, /text-overflow:ellipsis/)
   assert.match(css, /-webkit-line-clamp:2/)
   assert.doesNotMatch(css, /\.dark|prefers-color-scheme/, 'same semantic tokens serve both themes')
+})
+
+
+test('model page keeps its name and omits redundant announcements across states', async () => {
+  for (const settings of [
+    { modelRef: '', desktopModels: [] },
+    { modelRef: 'p:m', modelName: 'm', baseUrl: 'http://localhost:1234/v1', needsNetworkApproval: true, desktopModels: [{ ref: 'p:m', modelName: 'm' }] },
+    { desktopAccessRequired: true, desktopWriteRequired: true },
+    { desktopWriteRequired: true, desktopOwnership: 'unverifiable' },
+  ]) {
+    const root = await mountPage(fakeContext('zh', async () => settings, { view: 'model' }))
+    assert.deepEqual(findAll(root, n => n.tag === 'h2').map(n => n.textContent), ['模型'])
+    const text = findAll(root, n => typeof n.textContent === 'string').map(n => n.textContent).join('\n')
+    assert.doesNotMatch(text, /模型设置|与桌面端共用|请先退出桌面端|怎么批准本机|这是安全策略|桌面已配置|本地配置：/)
+    if (settings.desktopWriteRequired) {
+      assert.equal(findAll(root, n => n.tag === 'button' && n.textContent === '保存')[0].disabled, true)
+      assert.match(text, /sharedDevaUserId/)
+    } else {
+      const select = findAll(root, n => n.tag === 'select')[0]
+      select.value = '__deva_new_provider__'; select.onchange()
+      assert.deepEqual(findAll(root, n => n.tag === 'h2').map(n => n.textContent), ['模型'])
+    }
+  }
+})
+
+
+test('model headings match manifest navigation names in every locale', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const manifest = JSON.parse(await readFile(new URL('../plugin.json', import.meta.url), 'utf8'))
+  for (const [locale, copy] of Object.entries(manifest.i18n)) {
+    const root = await mountPage(fakeContext(locale, async () => ({ desktopModels: [] }), { view: 'model' }))
+    assert.deepEqual(findAll(root, n => n.tag === 'h2').map(n => n.textContent), [copy.views.model])
+  }
 })

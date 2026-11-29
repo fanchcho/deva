@@ -1054,9 +1054,9 @@ const labels = {
 
 const desktopModelLabels = {
   en: [
-    "Address and model are shared with Desktop. Quit Desktop before saving here, then reopen it. Studio reads the Desktop key read-only; setting a key here overrides it.",
-    "Desktop default", "New Chat Completions provider", "Persona model bindings", "Follow Desktop default",
-    "No Desktop default selected", "This Studio account is not the Desktop config owner: an administrator must set sharedDevaUserId to account {userId} (currently {configured}) so this page can read {path}.",
+    "",
+    "Default model", "New Chat Completions provider", "Persona model bindings", "Follow Default model",
+    "No Default model selected", "This Studio account is not the Desktop config owner: an administrator must set sharedDevaUserId to account {userId} (currently {configured}) so this page can read {path}.",
     "{baseUrl} is a local, private-network, or HTTP address that Deva may not dial directly yet. Reading Desktop settings is unaffected; to actually use this model from Studio, ask an administrator to add exactly {baseUrl} to the plugin's modelTrustedBases.",
     "Desktop config.json points at {ref}, but that provider or model no longer exists in it. Re-select a model in Desktop, then reload this page.",
     "This host cannot verify POSIX file ownership (Windows): the read-only model mirror uses the Studio process file permissions; writes still require account authorization.",
@@ -1065,19 +1065,19 @@ const desktopModelLabels = {
     "Desktop has no default model yet. Pick one in Desktop, or enter a Base URL and model below to add a provider here.",
   ],
   zh: [
-    "地址和模型与桌面端共用。请先退出桌面端，保存后再打开。Key 以只读方式取用桌面端保存的那一份；在这里填写即覆盖为 Studio 侧密钥。",
-    "桌面默认模型", "新增 Chat Completions 提供方", "身份模型绑定", "跟随桌面默认",
-    "桌面端未选择默认模型",
-    "当前 Studio 账号不是桌面配置所有者：需要 Studio 管理员把插件配置 sharedDevaUserId 设为账号 {userId}（当前 {configured}），本页才能读 {path}。",
-    "{baseUrl} 是本机、内网或 HTTP 地址，Deva 直连需要 Studio 管理员批准。读取桌面设置不受影响；要真正从 Studio 使用这个模型，请让管理员把完整地址 {baseUrl} 加入插件配置 modelTrustedBases。",
-    "桌面 config.json 里的默认模型指向 {ref}，但已找不到对应的提供方或模型。请在桌面端重新选择模型后刷新本页。",
+    "",
+    "默认模型", "新增 Chat Completions 提供方", "身份模型绑定", "跟随默认",
+    "未选择默认模型",
+    "无访问权限：请联系管理员配置 sharedDevaUserId。",
+    "地址未批准：请联系 Studio 管理员将 {baseUrl} 加入 modelTrustedBases。",
+    "模型 {ref} 不存在，请重新选择。",
     "本机宿主无法校验 POSIX 文件归属（Windows）：桌面模型只读镜像使用 Studio 进程的文件访问权限；写入仍校验账号，不做 uid 校验。",
     "正在读取 {path}。",
     "桌面配置路径无法解析；请检查 sharedDevaHome（或 DEVA_HOME）是否为绝对路径。", "当前生效：{name}",
-    "桌面端还没有默认模型。请在桌面端选一个，或在下面填写地址与模型名新增提供方。",
+    "请选择模型，或新增提供方。",
   ],
   "zh-tw": [
-    "位址和模型與桌面端共用。請先退出桌面端，儲存後再開啟。金鑰以唯讀方式取用桌面端儲存的那一份；在此填寫即覆蓋為 Studio 側金鑰。",
+    "",
     "桌面預設模型", "新增 Chat Completions 供應商", "身分模型綁定", "跟隨桌面預設",
     "桌面端未選擇預設模型",
     "目前 Studio 帳號不是桌面設定擁有者：需要 Studio 管理員把外掛設定 sharedDevaUserId 設為帳號 {userId}（目前 {configured}），本頁才能讀取 {path}。",
@@ -1089,7 +1089,7 @@ const desktopModelLabels = {
     "桌面端還沒有預設模型。請在桌面端選一個，或在下面填寫位址與模型名稱新增供應商。",
   ],
   ja: [
-    "URL とモデルはデスクトップ版と共有します。保存前にデスクトップ版を終了し、保存後に再起動してください。API キーは個別に設定します。",
+    "",
     "デスクトップの既定モデル", "Chat Completions プロバイダーを追加", "アイデンティティ別モデル", "デスクトップの既定値に従う",
     "既定モデル未選択",
     "この Studio アカウントはデスクトップ設定の所有者ではありません。管理者が sharedDevaUserId をアカウント {userId}（現在 {configured}）に設定すると、このページは {path} を読めます。",
@@ -1101,7 +1101,7 @@ const desktopModelLabels = {
     "デスクトップ版にはまだ既定モデルがありません。デスクトップ版で選ぶか、下に URL とモデル名を入力してプロバイダーを追加してください。",
   ],
   ko: [
-    "주소와 모델은 데스크톱 앱과 공유합니다. 여기서 저장하기 전에 데스크톱 앱을 종료하고 저장 후 다시 여세요. API 키는 각 앱에서 따로 설정합니다.",
+    "",
     "데스크톱 기본 모델", "Chat Completions 공급자 추가", "ID별 모델", "데스크톱 기본값 사용",
     "기본 모델이 선택되지 않음",
     "이 Studio 계정은 데스크톱 설정 소유자가 아닙니다. 관리자가 sharedDevaUserId를 계정 {userId}(현재 {configured})로 설정하면 이 페이지에서 {path}를 읽을 수 있습니다.",
@@ -1113,7 +1113,7 @@ const desktopModelLabels = {
     "데스크톱 앱에 아직 기본 모델이 없습니다. 데스크톱에서 선택하거나 아래에 주소와 모델 이름을 입력해 공급자를 추가하세요.",
   ],
   fr: [
-    "L’URL et le modèle sont partagés avec l’application de bureau. Fermez-la avant d’enregistrer ici, puis relancez-la. Configurez la clé API dans chaque application.",
+    "",
     "Modèle de bureau par défaut", "Ajouter un fournisseur Chat Completions", "Modèles par identité", "Suivre le choix du bureau",
     "Aucun modèle de bureau sélectionné",
     "Ce compte Studio n’est pas propriétaire de la configuration du bureau : un administrateur doit définir sharedDevaUserId sur le compte {userId} (actuellement {configured}) pour que cette page lise {path}.",
@@ -1125,7 +1125,7 @@ const desktopModelLabels = {
     "Le bureau n’a pas encore de modèle par défaut. Choisissez-en un dans le bureau, ou saisissez une URL de base et un nom de modèle ci-dessous pour ajouter un fournisseur.",
   ],
   es: [
-    "La URL y el modelo se comparten con la aplicación de escritorio. Ciérrala antes de guardar aquí y vuelve a abrirla. Configura la clave API por separado en cada aplicación.",
+    "",
     "Modelo de escritorio predeterminado", "Añadir proveedor Chat Completions", "Modelos por identidad", "Seguir el valor de escritorio",
     "No se ha seleccionado un modelo de escritorio",
     "Esta cuenta de Studio no es la propietaria de la configuración del escritorio: un administrador debe poner sharedDevaUserId en la cuenta {userId} (actualmente {configured}) para que esta página lea {path}.",
@@ -1137,7 +1137,7 @@ const desktopModelLabels = {
     "El escritorio aún no tiene modelo predeterminado. Elige uno en el escritorio o introduce una URL base y un nombre de modelo abajo para añadir un proveedor.",
   ],
   de: [
-    "URL und Modell werden mit der Desktop-App geteilt. Beende sie vor dem Speichern und öffne sie danach erneut. API-Schlüssel werden getrennt eingerichtet.",
+    "",
     "Desktop-Standardmodell", "Chat Completions Anbieter hinzufügen", "Modelle pro Identität", "Desktop-Standard verwenden",
     "Kein Desktop-Modell ausgewählt",
     "Dieses Studio-Konto ist nicht Eigentümer der Desktop-Konfiguration: Ein Administrator muss sharedDevaUserId auf Konto {userId} setzen (aktuell {configured}), damit diese Seite {path} liest.",
@@ -1149,7 +1149,7 @@ const desktopModelLabels = {
     "Der Desktop hat noch kein Standardmodell. Wähle eines im Desktop oder trage unten Basis-URL und Modellnamen ein, um einen Anbieter hinzuzufügen.",
   ],
   pt: [
-    "O endereço e o modelo são compartilhados com o aplicativo de desktop. Feche-o antes de salvar aqui e reabra-o depois. Configure a chave de API separadamente em cada aplicativo.",
+    "",
     "Modelo padrão do desktop", "Adicionar provedor Chat Completions", "Modelos por identidade", "Usar padrão do desktop",
     "Nenhum modelo do desktop selecionado",
     "Esta conta do Studio não é a proprietária da configuração do desktop: um administrador precisa definir sharedDevaUserId na conta {userId} (atualmente {configured}) para esta página ler {path}.",
@@ -1161,7 +1161,7 @@ const desktopModelLabels = {
     "O desktop ainda não tem modelo padrão. Escolha um no desktop ou informe URL base e nome do modelo abaixo para adicionar um provedor.",
   ],
   ru: [
-    "Адрес и модель общие с настольным приложением. Закройте его перед сохранением и откройте снова после. Ключ API настраивается отдельно в каждом приложении.",
+    "",
     "Модель по умолчанию", "Добавить поставщика Chat Completions", "Модели идентичностей", "Использовать модель по умолчанию",
     "Модель по умолчанию не выбрана",
     "Эта учётная запись Studio не владеет конфигурацией настольного приложения: администратор должен задать sharedDevaUserId = {userId} (сейчас {configured}), чтобы страница читала {path}.",
@@ -1173,7 +1173,7 @@ const desktopModelLabels = {
     "В настольном приложении ещё нет модели по умолчанию. Выберите её там или укажите ниже базовый URL и имя модели, чтобы добавить поставщика.",
   ],
   ar: [
-    "عنوان URL والنموذج مشتركان مع تطبيق سطح المكتب. أغلقه قبل الحفظ ثم أعد فتحه. اضبط مفتاح API بشكل منفصل في كل تطبيق.",
+    "",
     "نموذج سطح المكتب الافتراضي", "إضافة موفر Chat Completions", "نماذج الهويات", "استخدام الإعداد الافتراضي",
     "لم يُحدّد نموذج افتراضي",
     "حساب Studio هذا ليس مالك إعدادات سطح المكتب: على المسؤول ضبط sharedDevaUserId على الحساب {userId} (حاليًا {configured}) لتتمكن هذه الصفحة من قراءة {path}.",
@@ -1185,7 +1185,7 @@ const desktopModelLabels = {
     "لا يوجد نموذج افتراضي في سطح المكتب بعد. اختر واحدًا هناك أو أدخل العنوان الأساسي واسم النموذج أدناه لإضافة موفر.",
   ],
   tr: [
-    "Adres ve model masaüstü uygulamasıyla paylaşılır. Burada kaydetmeden önce masaüstü uygulamasını kapatıp ardından yeniden açın. API anahtarını her uygulamada ayrı ayarlayın.",
+    "",
     "Masaüstü varsayılan modeli", "Chat Completions sağlayıcısı ekle", "Kimliğe göre modeller", "Masaüstü varsayılanını kullan",
     "Masaüstü modeli seçilmedi",
     "Bu Studio hesabı masaüstü yapılandırmasının sahibi değil: bu sayfanın {path} okuması için yönetici sharedDevaUserId değerini {userId} hesabına ayarlamalı (şu an {configured}).",
@@ -1617,7 +1617,7 @@ export function modelRpcDiagnostics(ctx, output, getKey = () => '', timeoutMs = 
 }
 
 export function discoveryFailure(message) {
-  if (/modelTrustedBases|confirmation-required|尚未确认放行/.test(message)) return '地址未批准；请展开“怎么批准”，由管理员追加完整地址并保存。'
+  if (/modelTrustedBases|confirmation-required|尚未确认放行/.test(message)) return '地址未批准；请联系管理员将完整地址加入 modelTrustedBases。'
   if (/401|403/.test(message)) return '鉴权失败；检查该地址的 API Key 与账号权限。'
   if (/404/.test(message)) return '接口不存在（404）；检查 Base URL，不要重复填写 /models。'
   if (/timeout|超时|TIMEDOUT/i.test(message)) return '请求超时；检查服务是否运行以及网络连接。'
@@ -1653,32 +1653,11 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
   cards.setAttribute('role', 'group')
   cards.setAttribute('aria-label', copy('候选模型', 'Model candidates'))
   cards.style.cssText = 'display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;min-width:0'
-  const localStatus = el('p', 'deva-local-source', copy('本地配置：尚未读取', 'Local config: not read'))
+  const localStatus = el('p', 'deva-local-source', '')
   body.append(localStatus, message, cards, search, actions, detail)
   const native = el('details', '')
-  native.append(el('summary', '', copy('原生选择器', 'Native selector')), choices)
+  native.append(el('summary', '', copy('模型列表', 'Model list')), choices)
   body.append(native)
-  const approval = el('details', 'deva-approval-help')
-  approval.append(el('summary', '', copy('怎么批准本机 / 内网地址', 'How to approve a local or private address')))
-  approval.append(el('p', '', copy('这是安全策略，页面不能自行批准。请由 Studio 管理员打开右上角「管理插件」→ Deva 详情 →「配置」→ modelTrustedBases，在 JSON 数组中追加完整地址，保留已有地址，然后点「保存」。无需重启。', 'This is a security policy; this page cannot approve itself. Ask a Studio administrator to open Manage plugins → Deva details → Configuration → modelTrustedBases, append the exact URL to the JSON array while keeping existing entries, and Save. No restart is needed.')))
-  const approvalJson = el('pre', 'deva-value-preview')
-  approvalJson.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere'
-  const copyBase = button(copy('复制完整地址', 'Copy exact address'), 'deva-btn deva-model-discover')
-  const approvalBase = () => { try { const u = new URL(address.value.trim()); u.username = ''; u.password = ''; u.search = ''; u.hash = ''; return u.href.replace(/\/$/, '') } catch { return '' } }
-  const updateApproval = () => { approvalJson.textContent = JSON.stringify({ modelTrustedBases: [approvalBase()] }, null, 2) }
-  const command = el('pre', 'deva-value-preview')
-  command.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere'
-  const commandText = () => `node .\\package\\scripts\\approve-model-base.mjs "<Studio URL>" '${approvalBase().replace(/'/g, "''")}'`
-  const copyJson = button(copy('复制批准配置片段', 'Copy approval JSON'), 'deva-btn deva-model-discover')
-  const copyCommand = button(copy('复制批准命令', 'Copy approval command'), 'deva-btn deva-model-discover')
-  const copyValue = async (node, value) => { try { await navigator.clipboard.writeText(value); node.textContent = copy('已复制', 'Copied') } catch { node.textContent = copy('请从下方手动复制', 'Copy manually below') } }
-  copyJson.onclick = () => copyValue(copyJson, JSON.stringify({ modelTrustedBases: [approvalBase()] }, null, 2))
-  copyCommand.onclick = () => copyValue(copyCommand, commandText())
-  approval.ontoggle = () => { updateApproval(); command.textContent = commandText() }
-  approval.append(copyJson, copyCommand, command, el('p', '', copy('命令中的 <Studio URL> 替换为目标 Studio 地址；管理员 token 仅通过 STUDIO_API_TOKEN 环境变量提供。', 'Replace <Studio URL>; supply the administrator token only via STUDIO_API_TOKEN.')))
-  copyBase.onclick = async () => { const value = approvalBase(); try { await navigator.clipboard.writeText(value); copyBase.textContent = copy('已复制地址', 'Address copied') } catch { copyBase.textContent = copy('请从下方手动复制地址', 'Copy the address below') } }
-  approval.append(approvalJson, copyBase, el('p', '', copy('示例只显示待追加地址，不要用它覆盖原数组。127.0.0.1 指 Studio 所在机器；批准后还需确认该机器的服务端口可达。', 'The example is an entry to append, not a replacement. 127.0.0.1 refers to the Studio machine; approval does not prove the port is reachable.')))
-  body.append(approval)
   const commitSelection = button(copy('保存所选模型并设为默认', 'Save selected model as default'), 'deva-btn primary deva-model-discover')
   commitSelection.hidden = true
   commitSelection.onclick = () => saveSelected()
@@ -1697,7 +1676,7 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
     input.oninput = () => { dirty = true }
     return [id, input]
   }))
-  body.append(el('p', 'deva-value-preview', copy('长度只展示和记录，不改变对话请求参数。', 'Limits are recorded only; chat request parameters stay unchanged.')))
+  body.append(el('p', 'deva-value-preview', copy('仅记录长度', 'Lengths are recorded only')))
   let models = [], desktopLocal = [], dirty = false, busy = false, storedKey = false, storedBase = ''
   const refresh = () => {
     const ready = address.value.trim() && (key.value || (storedKey && address.value.trim().replace(/\/+$/, '') === storedBase))
@@ -1713,11 +1692,11 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
   }
   const invalidate = () => {
     models = desktopLocal = []
-    localStatus.textContent = copy('本地配置：当前表单候选已重置；点击获取将重新读取桌面配置。', 'Local config: form reset; fetch to reload desktop choices.')
+    localStatus.textContent = ''
     search.value = ''
     search.hidden = choices.hidden = detail.hidden = true
     choices.innerHTML = ''; cards.innerHTML = ''
-    message.textContent = copy('填写 Base URL 和 API Key，或使用此地址已设置的 Key。也可直接手填模型名。', 'Enter a Base URL and API key, or use the saved key for this address. Manual model entry is also available.')
+    message.textContent = ''
     refresh()
   }
   const filter = () => {
@@ -1745,9 +1724,8 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
     name.value = model.id
     fillLimits(model)
     dirty = true
-    detail.hidden = false
+    detail.hidden = true
     commitSelection.hidden = false
-    detail.textContent = model.id + '\n' + Object.entries(limits).map(([id, input]) => `${input.ariaLabel}: ${model[id] ?? copy('未提供', 'Not provided')}`).join('\n')
     syncPreview()
   }
   const fetchRemote = async () => {
@@ -1766,11 +1744,11 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
       const probe = result.authProbe
       if (probe) {
         const note = probe.chatAuthorized === 'absent'
-          ? copy('注意：本次列表请求没有发送 Authorization（没有可用 Key）。列表成功只说明该地址允许匿名读取模型清单，不能证明对话可用；对话会返回 401。', 'Note: this list request sent no Authorization header (no usable key). A successful list only means the endpoint allows anonymous model listing; it does not prove chat works — chat will return 401.')
+          ? copy('未设置 Key；请填写后重试对话。', 'No key set; enter one before retrying chat.')
           : probe.chatAuthorized === 'unauthorized'
             ? copy('注意：同一凭据在对话端点被上游拒绝（HTTP ' + (probe.chatHttp || '401/403') + '）；列表成功是匿名可读，不代表对话可用。', 'Note: the same credential was rejected by the chat endpoint (HTTP ' + (probe.chatHttp || '401/403') + '). Listing worked anonymously, not because the key is valid.')
             : probe.chatAuthorized === 'authorized'
-              ? copy('鉴权探测：同一凭据在对话端点已通过（本次未产生生成）。', 'Auth probe: the same credential was accepted by the chat endpoint (no generation produced).')
+              ? copy('鉴权成功', 'Authentication succeeded')
               : ''
         if (note) message.textContent += '\n' + note
       }
@@ -1789,7 +1767,7 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
       const settings = await ctx.rpc.call('get-model-selection')
       reloadDesktop(settings)
       if (draft.base && draft.edited) { address.value = draft.base; choose.value = draft.ref; name.value = draft.model; key.value = draft.key; syncPreview() }
-      localStatus.textContent = copy(`本地配置：${desktopLocal.length} 个模型；当前地址匹配 ${desktopLocal.filter(m => m.baseUrl === address.value.trim()).length} 个。`, `Local config: ${desktopLocal.length} models.`)
+      localStatus.textContent = ''
       await fetchRemote()
     } catch (error) { localStatus.textContent = copy('本地配置读取失败：', 'Desktop read failed: ') + errorText(error) }
     finally { setBusy(false) }
@@ -1798,10 +1776,10 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
     const rows = settings.desktopModels || []
     models = rows.map(m => ({ ...m, id: m.modelName }))
     desktopLocal = models
-    localStatus.textContent = copy(`本地配置：${rows.length} 个模型；当前地址匹配 ${rows.filter(m => m.baseUrl === address.value.trim()).length} 个。`, `Local config: ${rows.length} models.`)
+    localStatus.textContent = ''
     search.hidden = choices.hidden = !models.length
     filter()
-    message.textContent = copy(`桌面已配置 ${rows.length} 个模型；本地候选 ${models.length} 个。`, `${rows.length} desktop models; ${models.length} local choices.`)
+    message.textContent = copy(`候选 ${models.length} 个`, `${models.length} models`)
       + (settings.credentialError ? '\n' + settings.credentialError : '')
   }
   address.oninput = () => { fillLimits(); dirty = true; invalidate(); syncPreview() }
@@ -1818,7 +1796,7 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
 
 
 async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLabel, , clearLabel, legacy, effortLabel, effortDefault],
-  [sharedHint, desktopLabel, newProvider, bindingsLabel, follow, notSelected, accessRequired, confirmNeeded,
+  [, desktopLabel, newProvider, bindingsLabel, follow, notSelected, accessRequired, confirmNeeded,
     unresolvedRef, unverifiableOwnership, reading, pathUnknown, activeNow, noDesktopModel]) {
   // 桌面标签按位置索引太脆，这里一次命名：文案全部显式引用，漏配会立刻暴露成 undefined。
   container.className += ' deva-model-page'
@@ -1826,7 +1804,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
   const sourceLabels = keySourceLabels[pickLocale(ctx.locale)] || keySourceLabels.en
   const header = el('div', 'deva-header')
   const heading = el('div')
-  heading.append(el('h2', '', ({ zh: '模型', 'zh-tw': '模型', en: 'Models', ja: 'モデル', ko: '모델', fr: 'Modèles', es: 'Modelos', de: 'Modelle', pt: 'Modelos', ru: 'Модели', ar: 'النماذج', tr: 'Modeller' })[pickLocale(ctx.locale)]), el('p', '', sharedHint))
+  const modelTitle = ({ zh: '模型', 'zh-tw': '模型', en: 'Model', ja: 'モデル', ko: '모델', fr: 'Modèle', es: 'Modelo', de: 'Modell', pt: 'Modelo', ru: 'Модель', ar: 'النموذج', tr: 'Model' })[pickLocale(ctx.locale)]
   header.append(heading)
   const card = el('div', 'deva-card')
   const body = el('div', 'deva-card-body deva-model-form')
@@ -1840,7 +1818,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
   const discoveryBody = el('div', 'deva-model-discovery deva-card-body')
   body.append(discoveryBody)
   const diagnostics = el('details', 'deva-model-diagnostics')
-  diagnostics.append(el('summary', '', pickLocale(ctx.locale).startsWith('zh') ? '配置来源与诊断（展开可复制）' : 'Configuration and diagnostics (expand to copy)'), shared, catalog)
+  diagnostics.append(el('summary', '', pickLocale(ctx.locale).startsWith('zh') ? '诊断' : 'Diagnostics'), shared, catalog)
   const problems = []
   const field = (label, type, maxLength) => {
     const input = el('input', type === 'checkbox' ? 'deva-check' : 'deva-select')
@@ -1855,9 +1833,9 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
     problems.push([input, problem])
     return input
   }
-  const title = el('h2', '', pickLocale(ctx.locale).startsWith('zh') ? '模型设置' : 'Model settings')
+  const title = el('h2', '', modelTitle)
   heading.innerHTML = ''
-  heading.append(title, el('p', '', sharedHint))
+  heading.append(title)
   const address = field(addressLabel, 'url', 2048)
   address.placeholder = 'https://api.example.com/v1'
   const name = field(nameLabel, 'text', 256)
@@ -1866,7 +1844,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
   const diagnostic = el('input', 'deva-select')
   diagnostic.type = 'text'
   diagnostic.readOnly = true
-  diagnostic.ariaLabel = 'Deva 诊断（点击后可全选复制）'
+  diagnostic.ariaLabel = '诊断'
   diagnostic.onfocus = () => diagnostic.select?.()
   const originalContext = ctx
   ctx = { ...ctx, rpc: { call: modelRpcDiagnostics(originalContext, diagnostic, () => key.value) } }
@@ -1913,8 +1891,8 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
   choiceRow.append(preview)
   const syncPreview = () => {
     preview.textContent = [address.value, name.value].filter(Boolean).join('\n')
-    preview.hidden = !preview.textContent
-    title.textContent = choose.value === custom ? newProvider : (pickLocale(ctx.locale).startsWith('zh') ? '模型设置' : 'Model settings')
+    preview.hidden = true
+    title.textContent = modelTitle
     cancel.hidden = choose.value !== custom
   }
   container.append(header, card)
@@ -1992,6 +1970,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
     if (settings.keyDiagnostics) shared.textContent += '\n密钥来源与解析：\n' + settings.keyDiagnostics
     if (settings.keyProblem) shared.textContent += '\n' + settings.keyProblem
     if (settings.credentialError) shared.textContent += '\n' + settings.credentialError
+    if (settings.desktopWriteMessage) shared.textContent += '\n' + settings.desktopWriteMessage
     // 每段提示只说一件事：未授权 / 批准 / 引用失效 / 桌面空态。不要把“读取桌面既有选择”判成授权失败。
     if (settings.desktopAccessRequired) {
       status.className = 'deva-status error'
@@ -2000,8 +1979,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
         configured: settings.desktopOwnerUserId ? settings.desktopOwnerUserId : '未设置',
         path: settings.desktopConfigPath || modelCopy.pathUnknown,
       })
-    } else if (settings.needsNetworkApproval) {
-      status.textContent = label(modelCopy.networkApproval, { baseUrl: settings.baseUrl })
+
     } else if (settings.unresolvedModelRef) {
       status.className = 'deva-status error'
       status.textContent = label(modelCopy.unresolvedRef, { ref: settings.unresolvedModelRef })
@@ -2011,8 +1989,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
     } else {
       // 读出真实生效项时，状态行给出「provider / 模型」，让用户一眼对上桌面的选择；
       // 密钥状态只说来源，不显示值——桌面来源是只读的，提示语也要说明这一层。
-      status.textContent = label(modelCopy.activeNow, { name: [settings.providerName, settings.modelName].filter(Boolean).join(' / ') || ref })
-      if (sourceText) status.textContent += ` · ${sourceText}`
+      status.textContent = sourceText ? sourceLabels.short : ''
       // 没有可用 Key 时把可操作原因直接放状态行，不藏在折叠诊断里：用户要看到「为什么」和「下一步」。
       if (settings.keyProblem) {
         status.className = 'deva-status error'
@@ -2021,8 +1998,8 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
     }
     const emptyReason = emptyDesktopReason(settings)
     if (emptyReason) setError(emptyReason)
-    if (settings.desktopWriteRequired) status.textContent += ` ${settings.desktopWriteMessage || 'Read-only: host did not return authorization details; reload the plugin.'}`
-    ownership.hidden = settings.desktopOwnership !== 'unverifiable'
+    if (settings.desktopWriteRequired && !settings.desktopAccessRequired) status.textContent = pickLocale(ctx.locale).startsWith('zh') ? '只读：请联系管理员配置 sharedDevaUserId。' : 'Read-only: ask an administrator to configure sharedDevaUserId.'
+    ownership.hidden = true
     ownership.textContent = ownership.hidden ? '' : modelCopy.unverifiableOwnership
     bindings.innerHTML = ''
     if (settings.personaModels?.length) bindings.append(el('h3', '', bindingsLabel))
@@ -2082,7 +2059,7 @@ async function mountModel(container, ctx, text, [addressLabel, nameLabel, keyLab
       if (verified.modelRef !== settings.modelRef || verified.modelName !== input.modelName.trim() ||
           (input.apiKey && !verified.hasApiKey) ||
           (settings.modelRef && !verified.desktopModels?.some(model => model.ref === settings.modelRef))) {
-        throw new Error('保存后读回不一致，尚未确认持久化；请退出正在运行的桌面端后重试。当前选择和 Key 草稿已保留。 / Saved model could not be verified; close Desktop and retry.')
+        throw new Error('保存后读回不一致，尚未确认持久化；草稿已保留，请重试。 / Saved model could not be verified; draft retained. Retry.')
       }
       show(verified)
       const message = format(text.saved, { name: settings.modelName || notSelected })
