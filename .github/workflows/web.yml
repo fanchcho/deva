@@ -1,5 +1,6 @@
 name: Web verification
 on:
+  workflow_dispatch:
   pull_request:
     paths: ['apps/web/**', 'apps/desktop/**', 'package.json', 'pnpm-lock.yaml', 'eslint.config.mjs', '.github/workflows/web.yml']
   push:
@@ -63,6 +64,7 @@ jobs:
       - run: node apps/web/test/http-smoke.mjs
 
   linux-package:
+    if: github.event_name == 'workflow_dispatch'
     needs: web
     runs-on: ubuntu-latest
     steps:
