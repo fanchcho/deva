@@ -141,7 +141,7 @@ SMOKE_CREATE_USER=1 SMOKE_NEW_USER=smoke$(date +%H%M%S) node test/smoke.mjs
 
 只检测、不自动更新。更新走两条链路之一：CI 推送新镜像后由 `watchtower` 自动 pull + 重启；
 或在服务器上用 `scripts/redeploy.sh` 以当前源码构建部署。数据卷 `deva-data` 不受影响。
-检查失败只写 `state.error`，不影响服务。详见 `out/OPS.md`。
+检查失败只写 `state.error`，不影响服务。详见 `out/docs/OPS.md`。
 
 ## 安全边界（必须读）
 

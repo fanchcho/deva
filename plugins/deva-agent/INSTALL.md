@@ -73,7 +73,7 @@ unset STUDIO_ADMIN_PASSWORD
 
 ## 4. 首次配置与验收
 
-打开「Agent 管理 → Deva → 设置」。默认用 Studio 当前会话模型，或录入该账号/Profile 的自定义模型 Base URL（OpenAI 兼容）和 Key；**本机/内网/HTTP 地址先经目标管理员批准**。MCP 需要在目标机逐项配置、启用和测试；插件 MCP 的 `mcp.json` + `config.mcp.enabled` 与 Studio 原生 MCP 列表分开，不复制未审阅的旧机凭据。身份从宿主运行账号的 `~/.deva/personas` 读取，可按 [审计报告](../../out/DEVA-DOT-DEVA-AUDIT.md) 迁移审阅过的 Markdown 与必要非密钥字段；会话、模型凭据、历史和权限不随包。设置页顶部标题由 Studio 宿主渲染（「Agent 管理 / Deva」），不在本插件交付范围内，也不改 Studio 部署目录。
+打开「Agent 管理 → Deva → 设置」。默认用 Studio 当前会话模型，或录入该账号/Profile 的自定义模型 Base URL（OpenAI 兼容）和 Key；**本机/内网/HTTP 地址先经目标管理员批准**。MCP 需要在目标机逐项配置、启用和测试；插件 MCP 的 `mcp.json` + `config.mcp.enabled` 与 Studio 原生 MCP 列表分开，不复制未审阅的旧机凭据。身份从宿主运行账号的 `~/.deva/personas` 读取，仅迁移审阅过的身份 Markdown 与必要非密钥字段，审计结论以 Git 提交信息为准；会话、模型凭据、历史和权限不随包。设置页顶部标题由 Studio 宿主渲染（「Agent 管理 / Deva」），不在本插件交付范围内，也不改 Studio 部署目录。
 
 ## 5. 更新、回滚与排错
 

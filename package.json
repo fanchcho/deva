@@ -14,7 +14,7 @@
     "start": "pnpm --filter @deva/desktop start",
     "start:web": "pnpm --filter @deva/web start",
     "typecheck": "pnpm --filter @deva/desktop typecheck && pnpm --filter @deva/web typecheck",
-    "check:versions": "node out/check-versions.mjs",
+    "check:versions": "node out/scripts/check-versions.mjs",
     "test:desktop": "pnpm --filter @deva/desktop test",
     "lint": "eslint .",
     "package:win": "pnpm --filter @deva/desktop build:win",

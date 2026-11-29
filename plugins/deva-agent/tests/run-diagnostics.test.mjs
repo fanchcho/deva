@@ -1,14 +1,15 @@
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { createRunDiagnostics, readRunDiagnostics, redact } from '../lib/run-diagnostics.mjs'
 import { createCheckpointController } from '../lib/checkpoint.mjs'
 import { createAgentDefinition } from '../lib/agent.mjs'
-const evidenceDir = process.env.DEVA_DIAGNOSTICS_TEST_DIR || fileURLToPath(new URL('../../../out/evidence/plugin-run-diagnostics/', import.meta.url))
-const root = join(evidenceDir, 'fixtures')
-mkdirSync(root, { recursive: true })
+const base = process.env.DEVA_DIAGNOSTICS_TEST_DIR || fileURLToPath(new URL('../../../out/agent-tmp/', import.meta.url))
+mkdirSync(base, { recursive: true })
+const root = mkdtempSync(join(base, 'run-diagnostics-'))
+after(() => rmSync(root, { recursive: true, force: true }))
 function fixture() {
   const dir = mkdtempSync(join(root, 'run-'))
   const storage = prefix => ({
@@ -38,7 +39,6 @@ test('real rejected Agent action survives disk reload and later success with dis
   assert.equal((await f.checkpoint.snapshot()).data.runTerminals.length, 2)
   assert.match(f.logs[0], /deva.run_terminal/)
   assert.doesNotMatch(JSON.stringify(records), /fake-secret|fake-password|alice/)
-  writeFileSync(join(evidenceDir, 'sample.json'), JSON.stringify(records, null, 2))
   const restored = createRunDiagnostics(f.run, createCheckpointController(f.run.identity))
   f.run.identity.runId = 'third'; await restored.execute(f.run, success)
   assert.equal((await readRunDiagnostics(f.run)).records[0].terminal_state, 'plugin_exception')

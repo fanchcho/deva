@@ -75,7 +75,7 @@ services:
       # 这里 ro 只是防止它误改 socket 文件本身（Docker 的 sock 权限由 daemon 决定）。
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # 私有包才需要：把宿主 ~/.docker/config.json 只读挂进来，watchtower 用它拉私有镜像。
-      # 包设为 public 时这行可以整段注释掉（见 out/OPS.md「私有包」一节）。
+      # 包设为 public 时这行可以整段注释掉（见 out/docs/OPS.md「私有包」一节）。
       # - ${HOME}/.docker/config.json:/config.json:ro
     environment:
       # 轮询间隔（秒）。默认 300 秒太频繁，GitHub CDN 也有缓存；15 分钟是折中。

@@ -11,14 +11,14 @@
  * 因此 apps/web/package.json 的 version 必须与之一致，否则「npm 包版本」
  * 与「构建产物 / 运行时展示版本」长期分叉，排查问题时会误判部署版本。
  *
- * 用法：node out/check-versions.mjs
+ * 用法：node out/scripts/check-versions.mjs
  * 退出码：0 = 一致；1 = 不一致（打印两边实际值与需要改的文件）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { repoRoot } from './repo-root.mjs'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const root = repoRoot
 const read = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'))
 
 const desktop = read('apps/desktop/package.json')

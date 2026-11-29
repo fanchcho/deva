@@ -80,7 +80,7 @@ scripts/redeploy.sh          # 等价于叠加 docker-compose.build.yaml 后 bui
 `dist/build-info.json`。
 
 指定其他版本：改 `DEVA_WEB_IMAGE`，或用 `scripts/redeploy.sh` 在某个 checkout 上构建。
-完整的更新链路、回滚与故障排查见 [out/OPS.md](../../out/OPS.md)。
+完整的更新链路、回滚与故障排查见 [out/docs/OPS.md](../../out/docs/OPS.md)。
 
 ### 有新提交时怎么知道
 

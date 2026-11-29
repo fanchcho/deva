@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 图标回归：确认 favicon 在登录前后都能拿到、MIME 正确、页面里确实有 link 标签。
- *   BASE=http://127.0.0.1:7080 node out/icon-check.mjs
+ *   BASE=http://127.0.0.1:7080 node out/scripts/icon-check.mjs
  */
 const BASE = process.env.BASE ?? 'http://127.0.0.1:7080'
 const USER = process.env.ADMIN_USER ?? 'admin'

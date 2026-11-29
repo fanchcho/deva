@@ -21,7 +21,7 @@ registry 的 digest，变了就 pull + 重建容器。** 服务器上没有源�
         │
         ▼
   .github/workflows/image.yml
-    ├─ out/check-versions.mjs           （desktop = web 版本，单一事实源）
+    ├─ out/scripts/check-versions.mjs           （desktop = web 版本，单一事实源）
     ├─ docker buildx build (linux/amd64)
     └─ docker push ghcr.io/sqfcyily/deva:latest / :edge / :sha-<短sha> / :<version>
 

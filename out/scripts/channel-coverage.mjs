@@ -4,10 +4,11 @@
  * 「哪个参数是路径」。有遗漏就说明闸门在该通道上退回了全文扫描（会误伤内容）。
  *   BASE=http://127.0.0.1:7092 node channel-coverage.mjs
  */
+import { repoRoot } from './repo-root.mjs'
 import { readFile } from 'node:fs/promises'
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:7092'
-const source = await readFile(new URL('../apps/web/server.mjs', import.meta.url), 'utf8')
+const source = await readFile(`${repoRoot}/apps/web/server.mjs`, 'utf8')
 
 const table = source.match(/const CHANNEL_PATHS = \{([\s\S]*?)\n\}/)
 if (!table) {
