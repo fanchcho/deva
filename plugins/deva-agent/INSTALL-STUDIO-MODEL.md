@@ -21,19 +21,19 @@ node scripts/install-deva-agent.mjs
 node scripts/install-deva-agent.mjs --check
 ```
 
-默认 source 是仓库 plugins/deva-agent 的绝对目录，不依赖 .tmp 解包。Studio 必须运行在能访问该目录的同一台机器。
+默认 source 是仓库 plugins/deva-agent 的绝对目录，不依赖临时解包。Studio 必须运行在能访问该目录的同一台机器。
 
 npm pack 成品路径：
 
 ```powershell
-New-Item -ItemType Directory -Force .tmp/deva-pack | Out-Null
-npm.cmd pack ./plugins/deva-agent --pack-destination .tmp/deva-pack
-New-Item -ItemType Directory -Force .tmp/deva-pack/unpacked | Out-Null
-tar -xzf .tmp/deva-pack/studio-plugin-deva-0.8.21.tgz -C .tmp/deva-pack/unpacked
-node scripts/install-deva-agent.mjs --package (Resolve-Path .tmp/deva-pack/unpacked/package).Path
+New-Item -ItemType Directory -Force out/agent-tmp/deva-pack | Out-Null
+npm.cmd pack ./plugins/deva-agent --pack-destination out/agent-tmp/deva-pack
+New-Item -ItemType Directory -Force out/agent-tmp/deva-pack/unpacked | Out-Null
+tar -xzf out/agent-tmp/deva-pack/studio-plugin-deva-0.8.21.tgz -C out/agent-tmp/deva-pack/unpacked
+node scripts/install-deva-agent.mjs --package (Resolve-Path out/agent-tmp/deva-pack/unpacked/package).Path
 ```
 
---package 可指任何绝对解包目录，不要求 .tmp；这里 .tmp 仅用于示例临时产物。--ref 显式从已 fetch 的 Git ref 构建历史版本。安装器验证版本、revision、active、enabled；相同版本默认跳过更新，因此本次使用 0.8.21。0.8.18 tag 不变。
+--package 可指任何绝对解包目录，不要求特定目录；这里 out/agent-tmp 仅用于示例临时产物。--ref 显式从已 fetch 的 Git ref 构建历史版本。安装器验证版本、revision、active、enabled；相同版本默认跳过更新，因此本次使用 0.8.21。0.8.18 tag 不变。
 
 ## Windows 真机自检（本机尚未执行）
 

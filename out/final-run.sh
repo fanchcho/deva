@@ -44,7 +44,7 @@ run pnpm build || FAIL=1
 run pnpm --filter @deva/web build || FAIL=1
 
 echo '$ node --check（已入库 js/mjs，排除构建产物）'
-mapfile -t files < <(git ls-files '*.mjs' '*.js' | grep -v -E '^(apps/desktop/out|out|\.tmp)/' || true)
+mapfile -t files < <(git ls-files '*.mjs' '*.js' | grep -v -E '^(apps/desktop/out|out)/' || true)
 NCHECK=0
 for f in "${files[@]}"; do
   node --check "$f" || { echo "语法错误: $f"; NCHECK=1; }

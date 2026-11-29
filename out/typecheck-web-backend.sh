@@ -6,19 +6,20 @@
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
-config="$root/.tmp/tsc-web/tsconfig.json"
-mkdir -p "$root/.tmp/tsc-web"
-trap 'rm -rf "$root/.tmp"' EXIT
+mkdir -p "$root/out/agent-tmp"
+run="$(mktemp -d "$root/out/agent-tmp/tsc-web-XXXXXX")"
+config="$run/tsconfig.json"
+trap 'rm -rf "$run"' EXIT
 cat > "$config" <<JSON
 {
-  "extends": "../../apps/desktop/tsconfig.node.json",
+  "extends": "../../../apps/desktop/tsconfig.node.json",
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
-    "baseUrl": "../..",
+    "baseUrl": "../../..",
     "paths": { "@deva/*": ["apps/desktop/src/*"] }
   },
-  "include": ["../../apps/web/src/backend/index.ts"]
+  "include": ["../../../apps/web/src/backend/index.ts"]
 }
 JSON
 "$root/node_modules/.bin/tsc" --noEmit -p "$config"

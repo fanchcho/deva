@@ -75,7 +75,7 @@ scripts/redeploy.sh          # 等价于叠加 docker-compose.build.yaml 后 bui
 3. `pnpm --filter @deva/web build` 把 preload 打成浏览器 shim、主进程打成 `dist/backend.cjs`；
 4. 运行阶段只带 renderer、dist、node-pty 和 Chromium。
 
-仓库根的 `.dockerignore` 会排除 `node_modules`、`out`、`dist`、`core`、`.tmp`，
+仓库根的 `.dockerignore` 会排除 `node_modules`、`out`、`dist`、`core`，
 避免把本地产物和 core dump 塞进构建上下文；`.git` 保留，用于把 commit 写进
 `dist/build-info.json`。
 

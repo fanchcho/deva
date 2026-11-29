@@ -44,3 +44,12 @@ feat: 新增回复完成与等待输入的系统通知 / add system notification
 - **改写会话历史的操作**（删轮、压缩、回滚、开始回合）要先检查 `historyLocked()`。
 - **配置类文件写盘**用 `writeFileAtomic()`（`main/services/atomic-write.ts`）。
 - **渲染层**：外壳的新功能单独建文件放进 `renderer/src/redesign/`，`ChatFirstShell.tsx` 只负责组合；读对话状态时用范围最小的 `useChatActions` / `useChatState` / `useChatStream`。
+
+## 产物目录约定
+
+临时/验证产物一律写仓库根 `out/`，禁止再用 `.tmp` 目录。
+
+- `out/agent-tmp/<任务名>/`：可再生成的测试夹具、临时解包和打包中间文件；清理只针对任务子目录，不清空 out 根目录。
+- `out/evidence/<任务名>/`：报告、日志和 verification.json 等证据，清理构建时保留。现有 out 下历史交付目录保持原位。
+- `apps/desktop/out/`（electron-vite 的 main/preload/renderer）：构建输出，确认没有运行进程使用后可重新构建。不要与 agent 证据混放。Web 构建写 `apps/web/dist/`；现有 `apps/web/out/` 包含验收脚本，不可当构建目录删除。
+- 原子写入的文件后缀不属于临时目录约定，仍在目标文件同目录写入后 rename，以保持原子性。

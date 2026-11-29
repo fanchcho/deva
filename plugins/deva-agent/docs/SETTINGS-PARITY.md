@@ -14,7 +14,7 @@ manifest 的全部 agent-settings 页：identity、mcp、skills、model、memory
 
 共用视觉依据为已提供 MCP 截图：页头 16px/600，卡片 16px 内边距/8px 圆角、按钮 6px 圆角，输入/文本/边框/强调/错误均用宿主 token。缺失完整宿主 CSS，不能将这些尺寸称为从 bundle 提取的精确原版值。页头动作、空错误容器、focus、禁用开关及明暗 token 统一；所有字段留在原 DOM，未删保存/权限条件。
 
-历史参考实际目录 `/home/agent/shared_workspace/deva/.tmp/deva-ui-origin/assets/`；均为压缩 JS 单行。它们只证明历史结构，当前 macOS 宿主一致性未验证。五页明暗 populated/empty/error HTML 来自实际 client 挂载的 DOM 桩及同一份 CSS；PNG 是这些 HTML 的 headless 渲染，不是 Studio 真机。加载期间动效/实际主题继承/中文字体/像素差异均未验证。
+历史参考为 deva-ui-origin 的 assets 目录（临时证据已于 2026-11-29 清理）；均为压缩 JS 单行。它们只证明历史结构，当前 macOS 宿主一致性未验证。五页明暗 populated/empty/error HTML 来自实际 client 挂载的 DOM 桩及同一份 CSS；PNG 是这些 HTML 的 headless 渲染，不是 Studio 真机。加载期间动效/实际主题继承/中文字体/像素差异均未验证。
 
 ## 宿主面包屑边界
 

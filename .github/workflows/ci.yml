@@ -37,7 +37,7 @@ jobs:
       # （node_modules、构建产物、证据目录、插件里的第三方模板除外）。
       - name: node --check (JS/ESM 语法)
         run: |
-          mapfile -t files < <(git ls-files '*.mjs' '*.js' | grep -v -E '^(apps/desktop/out|out|\.tmp)/' || true)
+          mapfile -t files < <(git ls-files '*.mjs' '*.js' | grep -v -E '^(apps/desktop/out|out)/' || true)
           echo "检查 ${#files[@]} 个文件"
           for f in "${files[@]}"; do
             node --check "$f" || { echo "语法错误: $f"; exit 1; }

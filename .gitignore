@@ -53,3 +53,12 @@ Thumbs.db
 
 # Design mockups
 design/
+
+# Agent 证据目录可见；可再生成的临时产物继续忽略。
+!/out/evidence/
+!/out/evidence/**
+!/out/tmp-removal-20261129/
+!/out/tmp-removal-20261129/**
+!/out/residual-repair-20261129/
+!/out/residual-repair-20261129/**
+/out/agent-tmp/

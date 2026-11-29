@@ -22,7 +22,7 @@
 | CLI / 开发模式 | `ekko-studio plugins create/link/list/dev/unlink` 管开发项目；使用同一个 `HERMES_WEB_UI_HOME`，到插件中心确认信任并启用才是开发运行。无通用 `plugins install <tgz>` 命令。项目可被构建和监听，不是正式部署。 | 0.8.30 实测 help、link、list、unlink；link 只登记，未触发现用 Studio 的任何安装。开发启用及热更新 UI 未实测。 |
 | 随宿主内置插件 | 宿主自己的 `builtin:` 解析与校验是分发机制，不意味着用户可把文件塞到宿主目录自行注册。 | 源码确认，未用此路径部署 Deva。 |
 
-依据：[Studio 安装手册](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/docs/plugins.md)、[installer.ts:13–76](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L13-L76)、[manager.ts:91–177](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/manager.ts#L91-L177)、[GitHub 解析源码](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/source.ts)。本轮保存了 [OpenAPI 端点详情](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/openapi-studio-plugins.json>)、[安装 API 原始验收](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/install-api-results.txt>)、[CLI 登记轨迹](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/cli-link.txt>) 与 [远端来源验证](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/public-source-probes.txt>)。
+依据：[Studio 安装手册](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/docs/plugins.md)、[installer.ts:13–76](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L13-L76)、[manager.ts:91–177](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/manager.ts#L91-L177)、[GitHub 解析源码](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/source.ts)。本轮保存了 OpenAPI 端点详情（历史临时证据已于 2026-11-29 清理）、安装 API 原始验收（历史临时证据已于 2026-11-29 清理）、CLI 登记轨迹（历史临时证据已于 2026-11-29 清理） 与 远端来源验证（历史临时证据已于 2026-11-29 清理）。
 
 ## 2. 联网构建，再安装成品
 
@@ -38,7 +38,7 @@ node scripts/install-deva-agent.mjs --ref deva-agent-v0.8.17 --dry-run
 第一段从发布 tag 克隆；`--dry-run` 从本地 ref 导出插件子目录、装开发依赖并运行 npm pack；包的 prepack 有 harness 与测试。它打印 `studio-plugin-deva-0.8.17.tgz` 和解包 `package/` 的绝对路径，**此时还未注册插件**。需要转运时传 tgz（核对上传前后的 SHA-256），在服务器解包。例如在服务器可写工作目录：
 
 ```bash
-OUT="$PWD/.tmp/deva-agent-package"
+OUT="$PWD/out/agent-tmp/deva-agent-package"
 mkdir -p "$OUT"
 tar -xzf "/收到的绝对路径/studio-plugin-deva-0.8.17.tgz" -C "$OUT"
 test -f "$OUT/package/plugin.json"
@@ -69,7 +69,7 @@ unset STUDIO_ADMIN_PASSWORD
 - **没有「空白电脑 + 单个 bundle/tgz + 无网」自动装好 Studio 和 Agent 的证据。** Git bundle 只装有 Git 对象。把 tgz 直接填到 Studio，实测失败；没有 Studio 服务、超管会话、服务端目录权限和构建/解包工具，不能从文件完成安装。客户端完全不能访问服务端时，管理 API 本身也不可用。
 - **有已运行 Studio 和预制包时，宿主无需访问公网即可本地目录安装。** 上一轮（0.8.15 发布时）复用与现场二进制 SHA-256 相同的 Studio 0.8.30，在独立 home/registry 上用 `LD_PRELOAD` 拦截被测进程及继承环境的子进程对外的 `connect/sendto/sendmsg`，负对照公网 TCP 返回 `ENETUNREACH`。已解包目录实测安装 0.8.15、启用到 revision 2、覆盖 0.8.17 至 3、回滚 0.8.15 至 4；旧 revision 被 409 拒绝。这不是机器级断网，也没验证外部模型或 MCP 可用。
 - **用于手头这一个发布 tag，源码构建在限定条件下可复现，不应说 bundle 文件损坏。** 完整 bundle 从干净目录克隆命中既定 SHA；本轮用新缓存、`npm_config_offline=true` 和同样的进程外联限制运行 `--dry-run`，确实产生包。其开发依赖是包内 `file:./sdk`，没有 npm 运行时依赖。换版本、缺 Git/Node/tar、需要其它依赖、目标机无可用 Studio 时不能套用。先在有完整工具的机器制备和核对 tgz，再拷贝 tgz 或已解包的 `package/` 到宿主，是更稳的交付法；不要搬现用 registry、账号库或整个配置目录。
-- 证据：[外联负对照](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/network-negative-control.txt>)、[源码 dry-run](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/offline-source-dry-run.txt>)、[同一限制下的真实 ref 安装](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/offline-source-real-install.txt>)（覆盖至 revision 6，`--check` 读回 active/enabled）、[预制目录脚本安装](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/installer-package-upgrade.txt>)。无法从当前证据倒推另一台设备当时具体失败在哪个命令。
+- 证据：外联负对照（历史临时证据已于 2026-11-29 清理）、源码 dry-run（历史临时证据已于 2026-11-29 清理）、同一限制下的真实 ref 安装（历史临时证据已于 2026-11-29 清理）（覆盖至 revision 6，`--check` 读回 active/enabled）、预制目录脚本安装（历史临时证据已于 2026-11-29 清理）。无法从当前证据倒推另一台设备当时具体失败在哪个命令。
 
 ## 4. 首次配置与验收
 
@@ -93,7 +93,7 @@ node scripts/install-deva-agent.mjs --rollback --ref "$OLD" &&
 node scripts/install-deva-agent.mjs --check --ref "$OLD"
 ```
 
-也可在插件详情使用宿主「回滚」。API 是 `PATCH /api/studio/plugins/deva` 传 `action:"rollback"` 和最新 revision；没有保留副本时重新安装可信旧包。回滚的是安装版本，不是 Profile、凭据或用户数据；卸载前先备份，并从 UI/官方 PATCH 操作，不直接删注册表。上一轮在隔离环境备份 registry 及 versions 后测试，未写生产。更新命令以 0.8.16 → 0.8.17 真实升级验证（本机 0.8.30 也完成 0.8.17 热装）；回滚命令从 0.8.17 真实退到 0.8.15。[更新回读](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/documented-update.txt>) · [回滚回读](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/documented-rollback.txt>)。
+也可在插件详情使用宿主「回滚」。API 是 `PATCH /api/studio/plugins/deva` 传 `action:"rollback"` 和最新 revision；没有保留副本时重新安装可信旧包。回滚的是安装版本，不是 Profile、凭据或用户数据；卸载前先备份，并从 UI/官方 PATCH 操作，不直接删注册表。上一轮在隔离环境备份 registry 及 versions 后测试，未写生产。更新命令以 0.8.16 → 0.8.17 真实升级验证（本机 0.8.30 也完成 0.8.17 热装）；回滚命令从 0.8.17 真实退到 0.8.15。更新回读（历史临时证据已于 2026-11-29 清理） · 回滚回读（历史临时证据已于 2026-11-29 清理）。
 
 401/403 查登录和角色；409 重新取 revision，不覆盖状态；版本不符核对两份 manifest 和 expectedVersion；查插件日志 `GET /api/studio/plugins/deva/logs`（超级管理员），或目标实例 `HERMES_WEB_UI_HOME/plugins/global/logs/`；前端仍见旧静态资源时硬刷新。不要把「重载」当成取新版本，或把模型 API 401 当插件安装失败。
 

@@ -11,11 +11,11 @@ const defaults = { studio: process.env.STUDIO_URL, 'token-env': 'STUDIO_API_TOKE
 const help = `用法：node scripts/install-deva-agent.mjs [--ref REF | --package 绝对解包目录]
        [--studio URL] [--token-env VAR | --username USER --password-env VAR]
        [--dry-run | --check | --rollback]
-默认从仓库 plugins/deva-agent 目录直接安装，不依赖 .tmp；--ref 显式选择 Git 提交构建。
+默认从仓库 plugins/deva-agent 目录直接安装，不依赖临时解包目录；--ref 显式选择 Git 提交构建。
 --dry-run 仅构建和读注册表，不变更插件；--check 只比对目标版本与启用状态。
 --rollback 恢复 Studio 保留的上一版，须用 --ref 或 --package 指定预期旧版本。
 --package 跳过构建，使用已解包的成品。
-环境变量默认：STUDIO_URL、STUDIO_API_TOKEN。仅 --ref 构建的中间产物保留在仓库 .tmp/。`
+环境变量默认：STUDIO_URL、STUDIO_API_TOKEN。仅 --ref 构建的中间产物保留在仓库 out/agent-tmp/。`
 
 function parseArgs(args) {
   const options = { ...defaults }
@@ -88,7 +88,7 @@ function targetFor(options, env) {
 
 function build(target, env) {
   if (target.source) return target.source
-  const tmpRoot = join(repo, '.tmp')
+  const tmpRoot = join(repo, 'out', 'agent-tmp')
   mkdirSync(tmpRoot, { recursive: true })
   const run = mkdtempSync(join(tmpRoot, 'install-deva-agent-'))
   writeFileSync(join(run, '.gitignore'), '*\n')

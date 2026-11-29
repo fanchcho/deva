@@ -23,8 +23,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/build/**',
       '**/out/**',
-      '**/*.min.js',
-      '**/.tmp/**'
+      '**/*.min.js'
     ]
   },
   js.configs.recommended,

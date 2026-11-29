@@ -175,7 +175,7 @@ test('legacy fixed ID is inert, is not sent to the page, and is removed on save'
 })
 
 async function sharedFixture(t) {
-  const tmp = new URL('../.tmp/', import.meta.url)
+  const tmp = new URL('../../../out/agent-tmp/studio-model/', import.meta.url)
   await mkdir(tmp, { recursive: true })
   const dir = await mkdtemp(new URL('share-unit-', tmp).pathname)
   t.after(() => rm(dir, { recursive: true, force: true }))

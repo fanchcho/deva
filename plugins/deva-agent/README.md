@@ -212,8 +212,8 @@ Skill 页通过 Studio API 操作技能，不自行保存正文副本，也不�
 
 ```bash
 cd plugins/deva-agent
-mkdir -p .tmp/readme-check
-export TMPDIR="$PWD/.tmp/readme-check"
+mkdir -p ../../out/agent-tmp/readme-check
+export TMPDIR="$PWD/../../out/agent-tmp/readme-check"
 # 测试 helper 按进程创建隔离 DEVA_HOME；避免继承真实应用目录覆盖。
 unset DEVA_HOME
 node scripts/plugin-harness.mjs check   # 清单/契约/i18n/文档/SDK 完整性

@@ -7,7 +7,6 @@ out
 **/out
 dist
 **/dist
-.tmp
 core
 *.log
 .DS_Store

@@ -4,7 +4,7 @@ dist/
 .env.*
 
 # 本地证据、审计报告与临时打包产物（不入库，也不进 npm 包）
-.tmp/
+out/
 evidence/
 *.tgz
 *-REPORT.md

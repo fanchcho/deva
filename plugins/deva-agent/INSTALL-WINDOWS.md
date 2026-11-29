@@ -11,7 +11,7 @@
 | Deva Electron | 有 Windows x64 打包链：根 `package.json:25` → `apps/desktop/package.json:19–22` → `apps/desktop/electron-builder.yml:36–62`（NSIS + ZIP）；`.github/workflows/release.yml:28–33,65–82` 在 Windows runner 构建。 | [官方 Deva v0.1.17](https://github.com/sqfcyily/deva/releases/tag/v0.1.17) 有 `Deva-0.1.17-setup.exe`、`Deva-0.1.17-portable.zip` 和更新元数据。 | **Windows 真机安装、启动、源码打包、更新、卸载未实测。** 仅核对发行资产和代码。 |
 | Ekko Studio Windows 宿主 + Deva Agent | Studio 有 Windows Electron 和 npm Web CLI，插件安装器能走 Windows 原生绝对路径；Deva 有可复制的 JS 成品，但 Bash、MCP、共享模型有边界。 | [官方 Studio v0.8.30](https://github.com/EKKOLearnAI/ekko-studio/releases/tag/v0.8.30) 有 x64、arm64 两个 Windows exe；插件另为有 manifest 的 JS 成品，不是 Windows 专用 exe。 | **Windows 宿主和插件未实测。** 本轮同版本 Linux Studio 真实 API 已测本地目录安装、启用、升级、回滚。 |
 
-本轮发行资产证据：[Deva](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/release-deva.json>) · [Studio](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/release-studio.json>)。以下 PowerShell 步骤按源码和资产编写，**均未在 Windows 实际执行**。
+本轮发行资产证据：Deva（历史临时证据已于 2026-11-29 清理） · Studio（历史临时证据已于 2026-11-29 清理）。以下 PowerShell 步骤按源码和资产编写，**均未在 Windows 实际执行**。
 
 ## A. Deva Electron 桌面端
 
@@ -136,7 +136,7 @@ try {
 
 | 检查项 | 结论 |
 | --- | --- |
-| Home、APPDATA、盘符 | 桌面用 Electron `app.getPath('home')`（`apps/desktop/src/main/services/config.ts:17–31`），插件用 `sharedDevaHome > DEVA_HOME > homedir()/.deva`（`lib/deva-fs.mjs:29–38`）。不是 APPDATA 默认根；旧 Electron `userData` 是密文迁移来源。用 `C:\Deva\package`，不是盘符相对 `C:Deva\package`；[Linux 上 Node 的 win32 路径模拟](</home/agent/shared_workspace/deva/.tmp/deva-audit-restart.9K7A8k/windows-path-probe.txt>)分别返回 true / false。避免只差大小写的 ID；JS 字符串匹配与 Windows 常见文件系统大小写规则不可等同。 |
+| Home、APPDATA、盘符 | 桌面用 Electron `app.getPath('home')`（`apps/desktop/src/main/services/config.ts:17–31`），插件用 `sharedDevaHome > DEVA_HOME > homedir()/.deva`（`lib/deva-fs.mjs:29–38`）。不是 APPDATA 默认根；旧 Electron `userData` 是密文迁移来源。用 `C:\Deva\package`，不是盘符相对 `C:Deva\package`；Linux 上 Node 的 win32 路径模拟（历史临时证据已于 2026-11-29 清理）分别返回 true / false。避免只差大小写的 ID；JS 字符串匹配与 Windows 常见文件系统大小写规则不可等同。 |
 | 权限、原子写 | 插件仅在有 UID 的平台检查 owner/chmod，Windows 要靠 NTFS ACL，不能宣称 `0700/0600` 等价。入口/链接检查及同目录临时文件、fsync、rename 见 `lib/deva-fs.mjs:50–145`；桌面写入见 `apps/desktop/src/main/services/atomic-write.ts:10` 起。Windows 句柄占用、junction、网络盘与 ACL 未实测。 |
 | Shell 与程序启动 | 桌面优先 Git for Windows 的 Bash，缺失回落 cmd（`apps/desktop/src/main/services/exec-policy.ts:12–60`）；插件 `lib/tools.mjs:568–594` 直接 `bash -lc`，Windows 有 taskkill 分支但没有 cmd 回落；须从实际 Studio 服务 PATH 找到 Bash。插件 stdio 直接 spawn 命令（`lib/mcp.mjs:235`）。 |
 

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createRunDiagnostics, readRunDiagnostics, redact } from '../lib/run-diagnostics.mjs'
 import { createCheckpointController } from '../lib/checkpoint.mjs'
 import { createAgentDefinition } from '../lib/agent.mjs'
-const evidenceDir = process.env.DEVA_DIAGNOSTICS_TEST_DIR || fileURLToPath(new URL('../../../.tmp/plugin-run-diagnostics/', import.meta.url))
+const evidenceDir = process.env.DEVA_DIAGNOSTICS_TEST_DIR || fileURLToPath(new URL('../../../out/evidence/plugin-run-diagnostics/', import.meta.url))
 const root = join(evidenceDir, 'fixtures')
 mkdirSync(root, { recursive: true })
 function fixture() {
