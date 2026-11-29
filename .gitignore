@@ -62,3 +62,6 @@ design/
 !/out/residual-repair-20261129/
 !/out/residual-repair-20261129/**
 /out/agent-tmp/
+
+# 按需生成的生产分发包
+/out/artifacts/

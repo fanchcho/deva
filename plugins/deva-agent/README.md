@@ -224,7 +224,7 @@ node --test tests/*.test.mjs            # 438 个用例（本次源码核查实�
 
 ## 安装到 Studio
 
-跨设备安装、升级和回滚见 [安装指南](INSTALL.md)。普通安装使用 `npm pack` 的解包成品，
+跨设备安装、升级和回滚见 [安装指南](INSTALL.md)。普通安装使用 `npm --prefix plugins/deva-agent run package:artifact` 的固定包解包成品，
 不链接开发源码；新版本使用覆盖安装，不能用「重载」替代。
 
 ## 文档
@@ -263,3 +263,7 @@ MCP 汇总分别为总计、已启用、Studio 托管、工具数；托管是宿
 安装成品应先解压，选择包含 plugin.json/package.json 的 package 目录作为安装来源；不能把 zip/tgz 路径直接作为来源。安装后重新加载设置页面，才能让已有界面重新读取包含 Skill 页的 manifest/client；服务端热装不代表其他设备已经加载新页面。
 
 历史 Studio 0.8.32 验收记录（本次未重测，不作为当前宿主承诺）：有效外部目录可以索引 external 技能，正文、references 下支持文件与启停可用；停用后条目仍在清单，enabled=false。外部技能通过宿主 PUT 编辑或 DELETE 删除均返回 400（仅 local 技能可编辑/删除），应在来源目录维护。新建接口没有已确认的目标目录参数，插件不提供向指定外部目录新建文件的能力。
+
+## 按需生产分发包
+
+在仓库根执行 `npm --prefix plugins/deva-agent run package:artifact`。产物固定为 `out/artifacts/studio-plugin-deva.tgz` 和同名 `.sha256`；版本以插件 `package.json` / 包内清单为准。旧分发包会被覆盖，插件根的旧版本 tgz 会被清理。普通 test、harness、dev 不生成分发包。历史 ref 安装器中的 npm pack 属于显式安装时的隔离中间步骤，不是发布入口。

@@ -64,6 +64,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: pnpm --filter @deva/desktop clean:dist
+
       - run: pnpm build
 
       - name: 打包

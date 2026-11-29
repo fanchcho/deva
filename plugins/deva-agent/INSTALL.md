@@ -98,3 +98,7 @@ node scripts/install-deva-agent.mjs --check --ref "$OLD"
 401/403 查登录和角色；409 重新取 revision，不覆盖状态；版本不符核对两份 manifest 和 expectedVersion；查插件日志 `GET /api/studio/plugins/deva/logs`（超级管理员），或目标实例 `HERMES_WEB_UI_HOME/plugins/global/logs/`；前端仍见旧静态资源时硬刷新。不要把「重载」当成取新版本，或把模型 API 401 当插件安装失败。
 
 **未实测：** 已登录浏览器点击安装/升级/市场流程、Windows 真机、真实第二台设备、机器级完全断网从零部署、其它插件的联网 npm/固定 Git/市场成功安装、目标模型与 MCP 联通，以及尚未发布的未来版本。
+
+## 按需生产分发包
+
+在仓库根执行 `npm --prefix plugins/deva-agent run package:artifact`。产物固定为 `out/artifacts/studio-plugin-deva.tgz` 和同名 `.sha256`；版本以插件 `package.json` / 包内清单为准。旧分发包会被覆盖，插件根的旧版本 tgz 会被清理。普通 test、harness、dev 不生成分发包。历史 ref 安装器中的 npm pack 属于显式安装时的隔离中间步骤，不是发布入口。

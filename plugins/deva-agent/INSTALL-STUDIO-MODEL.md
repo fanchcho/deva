@@ -23,13 +23,12 @@ node scripts/install-deva-agent.mjs --check
 
 默认 source 是仓库 plugins/deva-agent 的绝对目录，不依赖临时解包。Studio 必须运行在能访问该目录的同一台机器。
 
-npm pack 成品路径：
+按需生成固定分发包，再解包安装：
 
 ```powershell
-New-Item -ItemType Directory -Force out/agent-tmp/deva-pack | Out-Null
-npm.cmd pack ./plugins/deva-agent --pack-destination out/agent-tmp/deva-pack
+npm.cmd --prefix plugins/deva-agent run package:artifact
 New-Item -ItemType Directory -Force out/agent-tmp/deva-pack/unpacked | Out-Null
-tar -xzf out/agent-tmp/deva-pack/studio-plugin-deva-0.8.21.tgz -C out/agent-tmp/deva-pack/unpacked
+tar -xzf out/artifacts/studio-plugin-deva.tgz -C out/agent-tmp/deva-pack/unpacked
 node scripts/install-deva-agent.mjs --package (Resolve-Path out/agent-tmp/deva-pack/unpacked/package).Path
 ```
 
@@ -222,3 +221,7 @@ macOS 上插件现在能直接从 Keychain 取 Electron safeStorage 主密钥解
 0.8.31 保留宿主桥接 `API Error 500` 中的 HTTP 状态码，错误不再显示成 HTTP 未知。独立真实宿主验证与原实例的用户页面故障是两项证据，不可互相替代。
 
 只读命令行（不依赖页面）：`node scripts/list-desktop-models.mjs --studio http://127.0.0.1:8648`。认证从 STUDIO_TOKEN 环境变量读取，勿把凭据写命令参数或日志。支持 STUDIO_PROFILE。`--config` 指定实际文件；默认沿用插件路径解析。仅调用 get-model-selection，不调用保存/远端模型刷新。若使用现有认证 MCP 传输，可将刚收到的完整 JSON 响应送入 `--rpc-stdin`；此模式不是脚本自行联网，输出不应声称它自行完成了 HTTP 请求。两种模式均独立读取本地配置并打印 provider/model 引用，不输出Key。
+
+## 按需生产分发包
+
+在仓库根执行 `npm --prefix plugins/deva-agent run package:artifact`。产物固定为 `out/artifacts/studio-plugin-deva.tgz` 和同名 `.sha256`；版本以插件 `package.json` / 包内清单为准。旧分发包会被覆盖，插件根的旧版本 tgz 会被清理。普通 test、harness、dev 不生成分发包。历史 ref 安装器中的 npm pack 属于显式安装时的隔离中间步骤，不是发布入口。

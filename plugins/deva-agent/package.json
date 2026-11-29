@@ -7,7 +7,8 @@
     "dev": "ekko-studio plugins dev .",
     "harness:check": "node scripts/plugin-harness.mjs check",
     "test": "node --test tests/*.test.mjs",
-    "prepack": "npm run harness:check && npm test && npm run build --if-present && npm run harness:check"
+    "prepack": "npm run harness:check && npm test && npm run build --if-present && npm run harness:check",
+    "package:artifact": "node scripts/package-artifact.mjs"
   },
   "devDependencies": {
     "@ekko-studio/plugin-sdk": "file:./sdk"
