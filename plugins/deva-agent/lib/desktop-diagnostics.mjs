@@ -9,7 +9,7 @@ export function desktopDiagnostics(config = {}) {
   try {
     const root = resolveDevaRootSource(config)
     result.path = join(root.path, 'config.json')
-    result.source = root.source === 'env' ? (process.env.AI_UPPER_HOME?.trim() ? 'AI_UPPER_HOME' : 'DEVA_HOME') : root.source
+    result.source = root.source === 'env' ? 'DEVA_HOME' : root.source
     try {
       const stat = lstatSync(result.path)
       result.exists = true

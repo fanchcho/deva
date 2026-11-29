@@ -72,7 +72,7 @@ MCP 连接配置经合并适配器对齐桌面，详见 [MCP-MERGED.md](MCP-MERG
 | `save-model-selection` | `{modelRef?,baseUrl,modelName,apiKey?,reasoningEffort?}` | 选择已有的桌面模型，更新所选提供方，或以空 ref 新建独立提供方；地址和模型名均为空可清除默认引用。输入被拒时返回字段级 `error` |
 | `save-persona-model` | `{personaId,modelRef}` | 只改身份文件的 `model`，空 ref 删除覆盖；读回同模型页 |
 
-- 管理员显式指定 `sharedDevaUserId`，只有该账号可访问桌面模型；未授权只显示提示，不读取旧私有路由。路径依次为 `sharedDevaHome`、Studio 进程的 `AI_UPPER_HOME`、`DEVA_HOME`、`~/.deva`。共享目录和文件必须同 OS 用户、同文件系统，保留 POSIX 归属、安全文件类型和写前原文比对。两端不跨机器自动传输配置。
+- 管理员显式指定 `sharedDevaUserId`，只有该账号可访问桌面模型；未授权只显示提示，不读取旧私有路由。路径依次为 `sharedDevaHome`、Studio 进程的 `DEVA_HOME`、`~/.deva`。共享目录和文件必须同 OS 用户、同文件系统，保留 POSIX 归属、安全文件类型和写前原文比对。两端不跨机器自动传输配置。
 - 桌面唯一真源：`config.json.models.providers[].{adapter,apiHost,models[]}`、`activeModelId`、`activeEffort`；模型引用按首个冒号拆开。`personas/*.md` 的有效绑定优先于桌面默认。未选中时不造默认；`scoped` 可跟随 Studio 会话，`global` 无路线时报错。已有明确选择但适配器不是 OpenAI Chat Completions 或无明确地址时，Studio 推理报错，不冒用其它协议。桌面不修改运行中快照，外部保存前请退出桌面 Deva、保存后重新打开。
 - 迁移只对授权账号发生：匹配同地址＋模型的 Desktop provider 时重用；否则导入一个独立提供方。已有有效桌面默认不覆盖，旧选择保留在候选项里；没有有效默认才采用可迁移旧值。迁移成功后删除原私有路由；需要批准的新增地址未经允许时明确报错并保留旧记录。只有旧 Studio 目录 ID、没有可解释的路由时提示重新选择。
 - API Key 存 Studio 服务端用户 + Profile，按 providerId 与规范化 Base URL 绑定；不写 Desktop 配置，不读/解密 Electron safeStorage 明文。省略保留，空串清除；已存在桌面凭据的 provider 更换 URL 被拒。修改环境复用同一 Desktop 路径时，不把旧地址 Key 带到新地址。
@@ -327,7 +327,7 @@ modelSettingsView.desktopWriteMessage 是可选拒绝提示，含当前调用账
 
 模型页和「获取模型列表」读取桌面 config.json，不依赖 API Key。另设「刷新远端模型列表」作为补充，失败保留桌面候选。modelSettingsView.desktopDiagnostics 为 JSON 文本，包含 path/source/exists/stat/providerCount/modelCount/error；计数未知为 null。credentialError 只说明凭据读取错误，不使桌面列表失效。设置页展示已配置但未启用的模型，运行时启用过滤保持不变。
 
-路径优先级：显式 sharedDevaHome、AI_UPPER_HOME、DEVA_HOME、默认 ~/.deva。当前仓库桌面 config.ts 只支持 DEVA_HOME；AI_UPPER_HOME 是插件兼容项，不能声称桌面此版本已支持。诊断明确标明 env 来源。secrets.json 仍由桌面 safeStorage 管理，插件不写回、不覆盖；0.8.44 起插件在服务端**按需只读解密**同一 provider 的密文（Windows DPAPI CurrentUser，密文经 stdin 交给 PowerShell，明文只在短时内存缓存），解密结果不落盘、不写入插件状态、不进日志、不回前端；不可读或解不开时按原因码给出诊断，不把其不可读视为 config 模型不存在。远端请求优先用插件侧保存的凭据，其次用桌面只读来源。
+路径优先级：显式 sharedDevaHome、DEVA_HOME、默认 ~/.deva。桌面与插件均只读取 DEVA_HOME 环境变量。诊断明确标明 env 来源。secrets.json 仍由桌面 safeStorage 管理，插件不写回、不覆盖；0.8.44 起插件在服务端**按需只读解密**同一 provider 的密文（Windows DPAPI CurrentUser，密文经 stdin 交给 PowerShell，明文只在短时内存缓存），解密结果不落盘、不写入插件状态、不进日志、不回前端；不可读或解不开时按原因码给出诊断，不把其不可读视为 config 模型不存在。远端请求优先用插件侧保存的凭据，其次用桌面只读来源。
 
 ## 0.8.27 已有配置形态核对
 

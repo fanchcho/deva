@@ -48,7 +48,7 @@ Studio 选中 Agent「Deva」并选模型
 
 模型页读取桌面模型与身份绑定，按当前调用账号及配置所有者边界展示；明确配置的 `sharedDevaUserId` 优先。写入与直连路由授权由 `sharedDevaWritePath` 检查：未配置 owner 时仅激活账号、默认本机 `~/.deva` 且文件路径检查通过时允许；其它共享目录需显式 owner。网络批准与本地保存分离，只有实际访问本机/内网/HTTP 地址需要 `modelTrustedBases` 精确批准。无权限、失效引用和读取异常分别展示，不承诺任意账号都能镜像。
 
-共享根优先级为 `sharedDevaHome` → `AI_UPPER_HOME` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型安装与历史排障记录](INSTALL-STUDIO-MODEL.md)。
+共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型安装与历史排障记录](INSTALL-STUDIO-MODEL.md)。
 
 Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。无桌面路由时，`scoped` 仍用宿主会话模型；`global` 需要可用的桌面路由。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
 
@@ -215,7 +215,7 @@ cd plugins/deva-agent
 mkdir -p .tmp/readme-check
 export TMPDIR="$PWD/.tmp/readme-check"
 # 测试 helper 按进程创建隔离 DEVA_HOME；避免继承真实应用目录覆盖。
-unset AI_UPPER_HOME DEVA_HOME
+unset DEVA_HOME
 node scripts/plugin-harness.mjs check   # 清单/契约/i18n/文档/SDK 完整性
 node --test tests/*.test.mjs            # 438 个用例（本次源码核查实测；包含 3 项记忆路径/权限与 1 项读取行数上限回归）
 ```
@@ -252,7 +252,7 @@ https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e
 
 ## Skill 设置页
 
-技能页读写 Studio 技能接口，展示来源、真实路径（未提供时明确提示）、诊断和正文。启停后读回确认；过滤规则不会被自动删除。支持文件仍通过 skill_view 读取，不支持写入。外部目录按钮保留已有目录并追加由 sharedDevaHome / AI_UPPER_HOME / DEVA_HOME / 用户 home 推导的 skills 目录。注册不会创建文件或授予文件权限。
+技能页读写 Studio 技能接口，展示来源、真实路径（未提供时明确提示）、诊断和正文。启停后读回确认；过滤规则不会被自动删除。支持文件仍通过 skill_view 读取，不支持写入。外部目录按钮保留已有目录并追加由 sharedDevaHome / DEVA_HOME / 用户 home 推导的 skills 目录。注册不会创建文件或授予文件权限。
 
 MCP 汇总分别为总计、已启用、Studio 托管、工具数；托管是宿主 managed 标志，与启用独立。非托管服务仍在 Studio 保存，不表示插件自存。
 
