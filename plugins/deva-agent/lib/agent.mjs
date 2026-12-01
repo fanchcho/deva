@@ -5,7 +5,7 @@ import { createCheckpointController } from './checkpoint.mjs'
 /**
  * Agent 定义：把 Deva 项目 Agent 注册进 Studio（plugin:deva/deva）。
  *
- * scoped 模式默认使用本轮宿主代理，有自定义地址则直连对应 Chat Completions API；
+ * scoped 模式仍由宿主校验模型选择，推理只使用 Deva 配置的 Chat Completions API；
  * global 模式（Agent 自带模型）只用模型页配置的直连地址与模型，没配置时明确报错。
  * 自定义密钥只在服务端保存、读取，不维护模型目录。身份可选：每轮按 user+profile 作用域里保存的选择组装提示词，
  * 没选过就用默认身份（deva）。
@@ -45,7 +45,8 @@ const SKILLS_TTL = 30000
  * 失败不缓存（下次重试），invalidate 清空全部条目。
  */
 
-const GLOBAL_NEEDS_MODEL = 'Deva 的「Agent 自带模型」模式需要直连配置：请在 Deva → 设置 → 模型 填写 Base URL 和模型名并保存，或在会话里改用 Studio 模型后重试。'
+const GLOBAL_NEEDS_MODEL = 'Deva 的「Agent 自带模型」模式需要直连配置：请在 Deva → 设置 → 模型 填写 Base URL 和模型名并保存，保存后重试。'
+const SCOPED_NEEDS_MODEL = 'scoped 模式缺少 Deva 模型配置或读取授权：请在 Deva → 设置 → 模型填写 Base URL 和模型名并保存，检查身份模型绑定及 sharedDevaUserId；未回退到 Studio 模型'
 const INSTRUCTION = `Deva Agent 需要 Studio 注入的模型（scoped 模式）。在 Agent 管理里为它选择模型，或在会话里切换到一个已配置的模型后重试。`
 
 /** 宿主注入的 run.mcpServers 条目 → 本插件客户端的配置形状（宿主条目可能省掉 type）。 */
@@ -219,12 +220,10 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
               const resolved = fixed ? { id: fixed.id, source: 'agent' } : await resolveIdentityId(run.state, run.identity, run.config)
               // 身份正文只从 ~/.deva 的身份文件读；文件损坏时这里直接报错，不回退到宿主旧值或内置正文。
               const identity = await loadIdentityRecord(run.config, resolved.id)
-              const custom = fixed ? null : await readCustomModel(run, resolved.id)
-              // global 模式没有宿主代理可用：只能走模型页的直连配置，没有就停下说明，不回退。
-              if (run.mode === 'global' && !custom) throw new Error(GLOBAL_NEEDS_MODEL)
-              const model = custom
-                ? createCustomModel(run, { ...custom, reasoningEffort: resolveRunEffort(run, custom.reasoningEffort) })
-                : undefined
+              const custom = await readCustomModel(run, resolved.id)
+              // 两种模式均须明确配置 Deva 模型，缺失或无读取授权时不能转用宿主代理。
+              if (!custom) throw new Error(run.mode === 'global' ? GLOBAL_NEEDS_MODEL : SCOPED_NEEDS_MODEL)
+              const model = createCustomModel(run, { ...custom, reasoningEffort: resolveRunEffort(run, custom.reasoningEffort) })
               log.info?.(`deva: 本轮身份=${identity.id}（${identity.name}，来源 ${resolved.source}，文件 ${identity.path}）`)
               const facts = await factsCache.get(workspaceDir)
               const instructions = (input.instructions || []).map(item => item.text).filter(Boolean).join('\n\n')

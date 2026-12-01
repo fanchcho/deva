@@ -10,7 +10,7 @@ import {
 } from '../lib/selection.mjs'
 import { ensureIdentityState, loadIdentityRecord, selectIdentity } from '../lib/deva-home.mjs'
 import { applyInputIdentity, identityCommand } from '../lib/commands.mjs'
-import { isolatedDevaHome } from './support/deva-home.mjs'
+import { isolatedDevaHome, configuredModel } from './support/deva-home.mjs'
 
 const pluginRoot = new URL('../', import.meta.url)
 // 仓库根 = 插件目录的上两级（plugins/deva-agent/ → 仓库根）；按位置推导，换机器也不用改。
@@ -145,7 +145,7 @@ test('身份正文就是本轮提示词：改桌面 persona 文件即改人格',
 test('the agent prompt follows the saved identity and is switchable between turns', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'deva-identity-'))
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'deva-workspace', version: '0.1.15' }))
-  const config = configFor(dir)
+  const config = await configuredModel(configFor(dir))
   const { createAgentDefinition } = await import('../lib/agent.mjs')
   const state = memoryState()
   const prompts = []
@@ -237,7 +237,7 @@ test('Agent 运行时消费 @deva: 前缀：先切身份、再按新身份组装
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
   const runContext = {
     mode: 'scoped',
-    config: configFor(dir),
+    config: await configuredModel(configFor(dir)),
     model: { apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:1', token: 'tk', model: 'test' },
     paths: { runtimeDir: dir, workspaceDir: dir },
     state,
@@ -265,7 +265,7 @@ test('Agent 运行时按会话覆盖选身份（会话 > 文件默认）', async
     runTurn: async ({ system }) => { prompts.push(system); return { content: [{ type: 'text', text: 'ok' }], finishReason: 'stop' } },
   })
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
-  const config = configFor(dir)
+  const config = await configuredModel(configFor(dir))
   const runContext = {
     mode: 'scoped',
     config,
@@ -303,7 +303,7 @@ test('输入框里打整条 /deva:identity 命令：切换并本地回话，不�
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
   const runContext = {
     mode: 'scoped',
-    config: configFor(dir),
+    config: await configuredModel(configFor(dir)),
     model: { apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:1', token: 'tk', model: 'test' },
     paths: { runtimeDir: dir, workspaceDir: dir },
     state,
@@ -344,13 +344,13 @@ test('每个身份一个 Agent：固定的 Agent 不读存储、直接用自身�
   })
   assert.equal(definition.id, 'xiaomajiang')
   assert.equal(definition.name, '小码酱')
-  // 存储访问即报错：证明固定身份的 Agent 完全不依赖设置/会话覆盖
-  const brokenState = { get profile() { throw new Error('不应读取存储') }, session: { get() { throw new Error('不应读取存储') } } }
+  // 身份会话存储访问即报错；模型凭据仍需正常的账号存储。
+  const brokenState = { ...memoryState(), session: { get() { throw new Error('不应读取存储') } } }
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
   try {
     await session.run({ input: [{ type: 'text', text: '@deva:deva 你好' }], history: [], instructions: [], options: {} }, {
       mode: 'scoped',
-      config: configFor(dir),
+      config: await configuredModel(configFor(dir)),
       model: { apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:1', token: 'tk', model: 'test' },
       paths: { runtimeDir: dir, workspaceDir: dir },
       state: brokenState,

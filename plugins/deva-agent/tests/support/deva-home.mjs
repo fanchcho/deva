@@ -14,3 +14,17 @@ export function isolatedDevaHome(prefix = 'deva-test-home-') {
   })
   return dir
 }
+
+/** 给提示词/MCP 测试提供明确的模型配置；其 runTurn 替身不会访问网络。 */
+export async function configuredModel(config) {
+  const { mkdir, readFile, writeFile } = await import('node:fs/promises')
+  await mkdir(config.sharedDevaHome, { recursive: true })
+  const file = join(config.sharedDevaHome, 'config.json')
+  const value = await readFile(file, 'utf8').then(JSON.parse).catch(error => {
+    if (error.code === 'ENOENT') return {}
+    throw error
+  })
+  value.models = { activeModelId: 'fixture:test', providers: [{ id: 'fixture', adapter: 'openai', apiHost: 'https://model.example/v1', models: [{ id: 'test', enabled: true }] }] }
+  await writeFile(file, JSON.stringify(value))
+  return { ...config, sharedDevaUserId: 1 }
+}

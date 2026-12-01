@@ -170,7 +170,7 @@ test('agent definition exposes scoped and global modes and rejects runs it canno
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
-test('definition end-to-end over a scoped model proxy', async () => {
+test('definition end-to-end over a scoped Deva direct model', async () => {
   const { dir, cleanup } = await workspace()
   const server = createServer((request, response) => {
     let body = ''
@@ -179,7 +179,7 @@ test('definition end-to-end over a scoped model proxy', async () => {
       const parsed = JSON.parse(body)
       response.writeHead(200, { 'content-type': 'text/event-stream' })
       if (parsed.messages.some(message => message.role === 'tool')) {
-        response.write('data: {"choices":[{"delta":{"content":"README 已读"}}]}\n\n')
+        response.write('data: {"choices":[{"delta":{"content":"README 已读"},"finish_reason":"stop"}]}\n\n')
         response.end('data: {"choices":[],"usage":{"prompt_tokens":9,"completion_tokens":3}}\n\ndata: [DONE]\n\n')
         return
       }
@@ -194,6 +194,8 @@ test('definition end-to-end over a scoped model proxy', async () => {
     const session = await definition.runtime.createSession({ identity: { userId: 1, profile: 'default', agentId: 'plugin:deva/deva', sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
     const { run, events } = fakeRun(dir)
     run.model = { apiMode: 'chat_completions', baseUrl: `http://127.0.0.1:${port}`, token: 'tk', model: 'test' }
+    run.config = { sharedDevaHome: join(dir, '.deva'), sharedDevaUserId: 1, modelTrustedBases: [`http://127.0.0.1:${port}/v1`] }
+    await saveModelSelection(run, { baseUrl: `http://127.0.0.1:${port}/v1`, modelName: 'test' })
     const result = await session.run({ input: [{ type: 'text', text: '读 README' }], history: [], instructions: [{ kind: 'system', text: '额外指令' }], options: {} }, run)
     assert.equal(result.finishReason, 'stop')
     assert.match(result.content[0].text, /README 已读/)
@@ -269,7 +271,7 @@ test('definition end-to-end: a memory written mid-turn reaches the next step and
       seen.push({ system: parsed.messages[0].content, messages: parsed.messages })
       response.writeHead(200, { 'content-type': 'text/event-stream' })
       if (parsed.messages.some(message => message.role === 'tool')) {
-        response.write('data: {"choices":[{"delta":{"content":"记住了"}}]}\n\n')
+        response.write('data: {"choices":[{"delta":{"content":"记住了"},"finish_reason":"stop"}]}\n\n')
         response.end('data: [DONE]\n\n')
         return
       }
@@ -285,6 +287,8 @@ test('definition end-to-end: a memory written mid-turn reaches the next step and
     const session = await definition.runtime.createSession({ identity: { userId: 1, profile: 'default', agentId: 'plugin:deva/deva', sessionId: 's' }, paths: { runtimeDir: dir, workspaceDir: dir } })
     const { run } = fakeRun(dir)
     run.model = { apiMode: 'chat_completions', baseUrl: `http://127.0.0.1:${port}`, token: 'tk', model: 'test' }
+    run.config = { sharedDevaHome: join(dir, '.deva'), sharedDevaUserId: 1, modelTrustedBases: [`http://127.0.0.1:${port}/v1`] }
+    await saveModelSelection(run, { baseUrl: `http://127.0.0.1:${port}/v1`, modelName: 'test' })
     const result = await session.run({ input: [{ type: 'text', text: '以后改完先跑测试' }], history: [], instructions: [], options: {} }, run)
     assert.equal(result.finishReason, 'stop')
     assert.equal(seen.length, 2)
@@ -385,7 +389,8 @@ test('Deva follows the Desktop config on later turns and never falls back after 
     const session = await def.runtime.createSession(run)
     const turn = () => session.run({ input: [{ type: 'text', text: 'hello' }], history: [], instructions: [], options: {} }, run)
     try {
-      assert.equal((await turn()).content[0].text, 'session-model')
+      await assert.rejects(turn(), /scoped.*Deva.*模型.*未回退/)
+      assert.equal(seen.length, 0, 'missing Deva config must never reach the host model proxy')
       const savedX = await saveModelSelection(run, { baseUrl: `${x}/`, modelName: 'x', apiKey: key })
       assert.equal(savedX.baseUrl, x)
       assert.equal(savedX.modelName, 'x')
@@ -403,7 +408,6 @@ test('Deva follows the Desktop config on later turns and never falls back after 
       await saveModelSelection(run, { baseUrl: y, modelName: 'denied', apiKey: key })
       await assert.rejects(turn(), error => error.message.includes('HTTP 401') && !error.message.includes(key))
       assert.deepEqual(seen, [
-        { method: 'POST', path: '/v1/chat/completions', model: 'session-model', authPresent: true, correctCustomBearer: false, status: 200 },
         { method: 'POST', path: '/x/v1/chat/completions', model: 'x', authPresent: true, correctCustomBearer: true, status: 200 },
         { method: 'POST', path: '/y/compatible/chat/completions', model: 'y', authPresent: false, correctCustomBearer: false, status: 200 },
         { method: 'POST', path: '/y/compatible/chat/completions', model: 'denied', authPresent: true, correctCustomBearer: true, status: 401 },

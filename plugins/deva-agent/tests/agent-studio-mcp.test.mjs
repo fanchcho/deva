@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAgentDefinition } from '../lib/agent.mjs'
 
-import { isolatedDevaHome } from './support/deva-home.mjs'
+import { isolatedDevaHome, configuredModel } from './support/deva-home.mjs'
 
 // 这些用例跑真实 Agent：身份文件要落在临时根，不能写进真实 ~/.deva。
 isolatedDevaHome()
@@ -45,7 +45,7 @@ function memoryState() {
 async function workspace() {
   const dir = await mkdtemp(join(tmpdir(), 'deva-studio-mcp-'))
   await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'deva-workspace', version: '0.1.15' }))
-  return { dir, cleanup: () => rm(dir, { recursive: true, force: true }) }
+  return { dir, config: await configuredModel({ sharedDevaHome: join(dir, '.deva') }), cleanup: () => rm(dir, { recursive: true, force: true }) }
 }
 
 /** 记录系统提示词，直接返回，不真的调模型。 */
@@ -59,13 +59,13 @@ function fakeRunTurn() {
 }
 
 test('invalid Studio catalog MCP configuration is reported in the system prompt', async () => {
-  const { dir, cleanup } = await workspace()
+  const { dir, cleanup, config } = await workspace()
   const { calls, runTurn } = fakeRunTurn()
   const definition = createAgentDefinition({ runTurn, log: { info() {}, warn() {} } })
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { workspaceDir: dir } })
   try {
     await session.run({ input: [], history: [], instructions: [] }, {
-      mode: 'scoped', model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' },
+      mode: 'scoped', config, model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' },
       paths: { workspaceDir: dir, runtimeDir: dir }, state: memoryState(),
       identity: { userId: 1, profile: 'default' }, signal: new AbortController().signal,
       host: { request: async path => path === '/api/ekko/skills' ? { skills: [] } : { ok: true, servers: [{ name: 'broken', config: { type: 'stdio' } }, { name: 'unknown', config: { type: 'carrier-pigeon' } }] } },
@@ -80,8 +80,7 @@ test('invalid Studio catalog MCP configuration is reported in the system prompt'
 })
 
 test('Studio MCP 连不上时写进 MCP 状态段，不中断对话', async () => {
-  const { dir, cleanup } = await workspace()
-  const config = { sharedDevaHome: join(dir, '.deva') }
+  const { dir, cleanup, config } = await workspace()
   try {
     const { calls, runTurn } = fakeRunTurn()
     const definition = createAgentDefinition({ runTurn, log: { info() {}, warn() {} } })
@@ -112,7 +111,7 @@ test('Studio MCP 连不上时写进 MCP 状态段，不中断对话', async () =
 })
 
 test('Studio 和桌面 MCP 均为空时不产生 MCP 状态噪声', async () => {
-  const { dir, cleanup } = await workspace()
+  const { dir, cleanup, config } = await workspace()
   try {
     const { calls, runTurn } = fakeRunTurn()
     const definition = createAgentDefinition({ runTurn, log: { info() {}, warn() {} } })
@@ -120,7 +119,7 @@ test('Studio 和桌面 MCP 均为空时不产生 MCP 状态噪声', async () => 
     const requests = []
     const run = {
       mode: 'scoped',
-      config: { sharedDevaHome: join(dir, '.deva') },
+      config,
       model: { apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:1', token: 'tk', model: 'test' },
       paths: { workspaceDir: dir, runtimeDir: dir },
       state: memoryState(),
@@ -141,13 +140,12 @@ test('Studio 和桌面 MCP 均为空时不产生 MCP 状态噪声', async () => 
 })
 
 test('Studio MCP 连接跨轮复用；配置变更后重建连接', async () => {
-  const { dir, cleanup } = await workspace()
+  const { dir, cleanup, config } = await workspace()
   const serverFile = join(dir, 'server.mjs')
   const startsFile = join(dir, 'starts.log')
   await writeFile(serverFile, STDIO_SERVER)
   const starts = async () => (await readFile(startsFile, 'utf8')).trim().split('\n').filter(Boolean).length
   try {
-    const config = { sharedDevaHome: join(dir, '.deva') }
     const catalog = [{
       name: 'fake',
       config: { type: 'stdio', command: process.execPath, args: [serverFile], env: { START_LOG: startsFile, TOKEN: 'v1' } },
@@ -180,8 +178,9 @@ test('Studio MCP 连接跨轮复用；配置变更后重建连接', async () => 
     assert.deepEqual(turns, [['mcp__fake__echo'], ['mcp__fake__echo']])
     assert.equal(await starts(), 1, '同一配置的第二轮不应重连')
 
-    // 宿主清单里的配置变了：指纹变化，必须重建连接
+    // 已合并到 Deva 的清单变更：指纹变化，必须重建连接
     catalog[0].config.env.TOKEN = 'v2'
+    await writeFile(join(config.sharedDevaHome, 'mcp.json'), JSON.stringify({ mcpServers: { fake: catalog[0].config } }))
     await session.run(input('三'), runFor('r3'))
     assert.equal(await starts(), 2)
     await session.dispose()
@@ -191,7 +190,7 @@ test('Studio MCP 连接跨轮复用；配置变更后重建连接', async () => 
 })
 
 test('skill listings survive fresh per-turn host wrappers and refresh after skill_manage', async () => {
-  const { dir, cleanup } = await workspace()
+  const { dir, cleanup, config } = await workspace()
   try {
     const requests = []
     let enabled = true
@@ -217,6 +216,7 @@ test('skill listings survive fresh per-turn host wrappers and refresh after skil
     const state = memoryState()
     const runFor = runId => ({
       mode: 'scoped',
+      config,
       model: { apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:1', token: 'tk', model: 'test' },
       paths: { workspaceDir: dir, runtimeDir: dir },
       state,
@@ -249,7 +249,7 @@ test('skill listings survive fresh per-turn host wrappers and refresh after skil
 })
 
 test('failed skill listing retries next turn and refreshes the recovered listing', async () => {
-  const { dir, cleanup } = await workspace()
+  const { dir, cleanup, config } = await workspace()
   const { calls, runTurn } = fakeRunTurn()
   const definition = createAgentDefinition({ runTurn, log: { info() {}, warn() {} } })
   const session = await definition.runtime.createSession({ identity: { sessionId: 's' }, paths: { workspaceDir: dir } })
@@ -257,7 +257,7 @@ test('failed skill listing retries next turn and refreshes the recovered listing
   const state = memoryState()
   try {
     const run = () => ({
-      mode: 'scoped', model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' },
+      mode: 'scoped', config, model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' },
       paths: { workspaceDir: dir, runtimeDir: dir }, state,
       identity: { userId: 1, profile: 'default' }, signal: new AbortController().signal,
       host: { async request(path) {
@@ -296,19 +296,19 @@ test('session lifecycle releases the agent and repeated disposal is safe', async
   } finally { await cleanup() }
 })
 
-test('runtime ignores desktop and injected duplicates, ignores legacy selection and honors host disable', async () => {
-  const { dir, cleanup } = await workspace()
+test('scoped runtime uses the desktop MCP catalog and honors its enable state', async () => {
+  const { dir, cleanup, config } = await workspace()
   const { mkdir } = await import('node:fs/promises')
   const home = join(dir, '.deva')
-  await mkdir(home)
+  await mkdir(home, { recursive: true })
   const raw = JSON.stringify({ mcpServers: { same: { command: 'never-launch-desktop', env: { K: { secretRef: 'keep' } } } } })
   await writeFile(join(home, 'mcp.json'), raw)
-  await writeFile(join(home, 'config.json'), JSON.stringify({ mcp: { enabled: { same: true } } }))
+  await writeFile(join(home, 'config.json'), JSON.stringify({ ...JSON.parse(await readFile(join(home, 'config.json'), 'utf8')), mcp: { enabled: { same: true } } }))
   const state = memoryState(), systems = []
   const definition = createAgentDefinition({ runTurn: async ({ system, extraTools = [] }) => { systems.push(system); assert.deepEqual(extraTools, []); return { finishReason: 'stop', content: [] } }, log: { info() {}, warn() {} } })
   const session = await definition.runtime.createSession({ identity: { sessionId: 'single' }, paths: { workspaceDir: dir } })
   let enabled = false
-  const run = { config: { sharedDevaHome: home }, mode: 'scoped', model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' }, state,
+  const run = { config, mode: 'scoped', model: { baseUrl: 'http://127.0.0.1:1', token: 'test', model: 'test' }, state,
     paths: { workspaceDir: dir, runtimeDir: dir }, identity: { userId: 1, profile: 'default' }, signal: new AbortController().signal,
     mcpServers: { same: { command: 'never-launch-injected' } },
     host: { request: async path => path.endsWith('/skills') ? { skills: [] } : { ok: true, servers: [{ name: 'same', config: { command: 'never-launch-host', enabled } }] } },
@@ -318,19 +318,24 @@ test('runtime ignores desktop and injected duplicates, ignores legacy selection 
     enabled = true
     await state.profile.namespace('1').set('mcp', { servers: [] })
     await session.run({ input: [], history: [], instructions: [] }, run)
-    assert.doesNotMatch(systems[0], /## MCP 连接状态/)
-    assert.match(systems[1], /## MCP 连接状态/)
+    assert.match(systems[0], /same: MCP env\/headers 含未解析的桌面值/)
+    assert.match(systems[1], /same: MCP env\/headers 含未解析的桌面值/)
+    const saved = JSON.parse(await readFile(join(home, 'config.json'), 'utf8'))
+    saved.mcp.enabled.same = false
+    await writeFile(join(home, 'config.json'), JSON.stringify(saved))
+    await session.run({ input: [], history: [], instructions: [] }, run)
+    assert.doesNotMatch(systems[2], /## MCP 连接状态/)
     assert.equal(await readFile(join(home, 'mcp.json'), 'utf8'), raw)
   } finally { await session.dispose(); await cleanup() }
 })
 
 test('merged desktop catalog drives Agent tools once and honors immediate enable state', async () => {
-  const { dir, cleanup } = await workspace()
-  const config = { sharedDevaHome: dir, sharedDevaUserId: 1 }
+  const { dir, cleanup, config } = await workspace()
+  config.sharedDevaHome = dir
   const script = join(dir, 'fixture.mjs'), startLog = join(dir, 'starts.log')
   await writeFile(script, STDIO_SERVER)
   await writeFile(join(dir, 'mcp.json'), JSON.stringify({ mcpServers: { desktop: { command: process.execPath, args: [script], env: { START_LOG: startLog } } } }))
-  await writeFile(join(dir, 'config.json'), JSON.stringify({ mcp: { enabled: { desktop: true } } }))
+  await writeFile(join(dir, 'config.json'), JSON.stringify({ ...JSON.parse(await readFile(join(dir, '.deva', 'config.json'), 'utf8')), mcp: { enabled: { desktop: true } } }))
   const received = [], state = memoryState()
   const definition = createAgentDefinition({ log: { info() {}, warn() {} }, runTurn: async ({ extraTools = [] }) => { received.push(extraTools.map(t => t.name)); return { finishReason: 'stop', content: [] } } })
   const session = await definition.runtime.createSession({ identity: { sessionId: 'merged' }, paths: { workspaceDir: dir } })
@@ -342,7 +347,7 @@ test('merged desktop catalog drives Agent tools once and honors immediate enable
     await state.profile.namespace('1').set('mcp', { servers: [] })
     await session.run({ input: [], history: [], instructions: [] }, run)
     assert.deepEqual(received[1], ['mcp__desktop__echo'], '旧勾选不再隐藏已启用服务')
-    await writeFile(join(dir, 'config.json'), JSON.stringify({ mcp: { enabled: { desktop: false } } }))
+    await writeFile(join(dir, 'config.json'), JSON.stringify({ ...JSON.parse(await readFile(join(dir, 'config.json'), 'utf8')), mcp: { enabled: { desktop: false } } }))
     await session.run({ input: [], history: [], instructions: [] }, run)
     assert.deepEqual(received[2], [])
   } finally { await session.dispose(); await cleanup() }

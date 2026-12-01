@@ -2,7 +2,7 @@
 
 把 Deva 这个仓库做成一个 **Ekko Studio 插件 Agent**：装进 Studio 后，它在 Agent 列表里叫
 `Deva`（宿主 id `plugin:deva/deva`），选中即可对话——读代码、改代码、跑 `pnpm typecheck` /
-`pnpm build`，默认跟随 Studio 当前会话模型，也可在 Deva 设置中配置桌面共享模型路由和当前账号凭据。
+`pnpm build`，推理使用 Deva 设置中的桌面共享模型路由和当前账号凭据。
 
 **身份可选**：同一个 Agent 可以按所选身份说话，目前两个身份都取自本仓库的角色定义——
 
@@ -42,7 +42,7 @@ manifest 不声明宿主 semver 下限；0.8.33 是本次核对的宿主基线�
 ```
 Studio 选中 Agent「Deva」并选模型
   → 宿主注入 scoped 模型代理（baseUrl + token，仅本轮有效）
-  → 本插件运行一轮 agent loop（lib/loop.mjs）；按设置使用 scoped 代理或自定义 API
+  → 本插件运行一轮 agent loop（lib/loop.mjs）；按 Deva 设置直连模型 API
       ├─ 系统提示词：Deva 人设 + 工具纪律 + 记忆规则段 + 本轮读到的项目事实
       │        （lib/prompt.mjs、lib/memory-prompt.mjs、lib/project.mjs；记忆索引随消息下发，不进 system）
       ├─ 模型调用：chat_completions / anthropic_messages / codex_responses 三种协议（lib/model.mjs）
@@ -62,7 +62,7 @@ Studio 选中 Agent「Deva」并选模型
 
 共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型配置与故障排查](INSTALL-STUDIO-MODEL.md)。
 
-Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。无桌面路由时，`scoped` 仍用宿主会话模型；`global` 需要可用的桌面路由。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
+Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。从 0.8.55 起，`scoped` 和 `global` 均需要可用的 Deva 路由；缺失配置或读取授权时明确报错，不回退宿主会话模型。scoped 的 provider/model/apiMode 仍须通过宿主入口校验；实际地址/模型由身份绑定优先、桌面默认其次决定，强度来自 models.activeEffort，模型页保存后下一轮读取。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
 
 ### 会话模型选择器
 
