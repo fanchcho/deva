@@ -63,6 +63,17 @@ unset STUDIO_ADMIN_PASSWORD
 
 ## 5. 更新、回滚与排错
 
+Studio 0.8.33 仍使用 API v1 插件、同源 `plugin-frame.html`、`studio.plugin.init`
+初始化及 `rpc` 请求桥；0.8.54 的随附 SDK/指南已同步到该发行包。新增的 Agent 账号、
+配额与登录钩子为可选项，不要求 Deva 提供或迁移现有配置。
+
+升级前备份注册表 `plugins/global/state.json` 与该插件记录的 `directory` 全目录。
+若记录有 `developmentDirectory`，先通过上述 PATCH 接口传 `action:"stop-development"`
+及刚读取的 revision 停止源码监听，再编辑、测试和安装，避免未验证的中间代码自动热载。
+此操作保留当前运行副本；随后正式安装得到独立副本，若需要恢复开发监听，再在插件中心启用开发链接。
+回滚优先用宿主 `action:"rollback"`；也可将备份副本作为脚本 `--package` 的来源重新安装并 `--check`。
+`state.json` 备份用于灾难恢复，不应在宿主运行时直接覆盖，以免回退其它插件的并发修改。
+
 联网更新：在来源仓库将 `NEXT` 设为实际已发布的新 tag，使用上面的目标 Studio 超管凭据；以下采用 Bearer 环境变量。保留旧 tag 或旧成品。
 
 ```bash

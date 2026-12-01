@@ -1541,7 +1541,7 @@ async function mountContent(root, ctx) {
   // 路由变化会重新挂载，按 view 只渲染对应页面。
   if (ctx.view === 'memory') await mountMemory(container, ctx, text)
   else if (ctx.view === 'mcp') await mountMcp(container, ctx, text)
-  else if (ctx.view === 'skills') await mountSkills(container, ctx, text)
+  else if (ctx.view === 'skills') await mountSkills(container, ctx)
   else if (ctx.view === 'model') await mountModel(container, ctx, text, modelLabels[locale], desktopModelLabels[locale])
   else await mountIdentity(container, ctx, text, identityLabels[locale])
 }
@@ -2754,7 +2754,7 @@ async function mountMcp(container, ctx, text) {
 }
 
 // Studio delivers this entry as a Blob; relative client imports are unavailable.
-async function mountSkills(container, ctx, text) {
+async function mountSkills(container, ctx) {
   const copy = skillLabels[pickLocale(ctx.locale)]
   const sourceLabel = source => source === 'builtin' ? copy.builtin : source === 'external' ? copy.external : `${copy.other} (${source || 'unknown'})`
   const { header, reload: retry, alert, toolbar: dirs, grid: list, status } = mountSettingsWindow(container, copy.title, copy.retry)

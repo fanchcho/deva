@@ -25,6 +25,18 @@
   - **模型**（`views: model`，icon `settings`）：读写桌面模型与身份绑定、获取供应商模型列表；密钥只回显状态。
   - **记忆**（`views: memory`，icon `book`）：单列表查看可用的全局/角色/项目记忆，同页新增、编辑、删除；与桌面共用文件，见下方共享记忆说明。
 
+## Studio 0.8.33 兼容基线
+
+插件 0.8.54 随附 SDK 公共类型与指南和 Studio 0.8.33 发行包中的 `dist/plugin-sdk` 同步，
+SDK 包版本仍为 1.0.0，插件 `apiVersion` 与 `agentApiVersion` 均为 1，Node 要求 ≥20。
+manifest 不声明宿主 semver 下限；0.8.33 是本次核对的宿主基线，不代表未经测试的其它版本。
+新增的 `management.getAccount/getQuota/login` 都是可选接口；Deva 使用已有模型配置通道，
+不注册原生 CLI 账号或配额钩子。身份、MCP、Skill、模型、记忆五个设置视图仍通过
+`mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主，存储和检查点格式无需迁移。
+
+升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功
+不能证明 Desktop 已打开新页面；界面验收必须在已授权的真实 Studio Desktop 上另行确认。
+
 ## 它怎么跑
 
 ```

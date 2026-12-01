@@ -168,7 +168,7 @@ test('Deva uses the native settings views without registering a main navigation 
   // Identity bot and memory history are user-selected host-supported alternatives.
   const sdk = await readFile(new URL('sdk/src/core.ts', root), 'utf8')
   const iconTable = sdk.match(/export const PLUGIN_ICON_PATHS = \{([\s\S]*?)\} as const/)[1]
-  const paths = Object.fromEntries([...iconTable.matchAll(/^  (\w+): '([^']+)',/gm)].map(([, name, path]) => [name, path]))
+  const paths = Object.fromEntries([...iconTable.matchAll(/^ {2}(\w+): '([^']+)',/gm)].map(([, name, path]) => [name, path]))
   assert.deepEqual(Object.keys(paths).sort(), ['settings', 'skills', 'mcp', 'code', 'terminal', 'bot', 'folder', 'book', 'chart', 'grid', 'history', 'chat'].sort())
   assert.equal(manifest.views.length, 5)
   assert.equal(new Set(manifest.views.map(view => view.icon)).size, 5, '5 views must have 5 distinct icon names')
