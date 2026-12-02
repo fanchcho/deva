@@ -13,7 +13,7 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 `permissions: ["agents", "ui", "commands", "browser.cdp", "api.read", "api.write", "compression", "http"]`（技能通道读接口用 `api.read`、写接口用 `api.write`；MCP 走 Studio API）、
 `views: [{id: identity, slot: agent-settings, icon: book, order: 0}, {id: mcp, slot: agent-settings, icon: mcp, order: 1}, {id: skills, slot: agent-settings, icon: book, order: 2}, {id: model, slot: agent-settings, icon: settings, order: 3}, {id: memory, slot: agent-settings, icon: book, order: 4}]`
 （同一个 client 入口按 `ctx.view` 分流，五个页面由宿主 Agent 设置侧栏自动排在一起），
-不注册 `navigation.main`；`configSchema` 默认关闭审批与普通单聊摘要。`i18n` 覆盖 `PLUGIN_LOCALES` 全部
+不注册 `navigation.main`；配置中的审批开关与普通单聊摘要默认关闭。宿主本轮选择 `ask` 时，高风险工具始终走审批。`i18n` 覆盖 `PLUGIN_LOCALES` 全部
 12 种语言的名称、描述和五个页面标题。插件版本与 `package.json` 的 `version` 必须一致（harness 校验）。
 
 ## Agent 注册

@@ -12,7 +12,7 @@ Studio 插件配置可保存以下字段；未设置采用默认值。模型的 
 | attachmentMaxSessionBytes | 8388608 | 同会话唯一 assetId 累计最大字节；同文件增长只补差额 |
 | attachmentTtlMs | 86400000 | 首次成功解析后 24 小时；重读不刷新 |
 | attachmentAllowedRoots | [] | 管理员显式授权的额外绝对目录；工作区始终可读 |
-| approvalEnabled | false | 开启高风险工具审批 |
+| approvalEnabled | false | 请求宿主审批高风险工具。ask 始终请求，full_access 由宿主自动批准 |
 | approvalTools | [] | 额外纳入审批的工具名 |
 | compressionEnabled | false | 开启 Hermes/Ekko 普通单聊的可选摘录摘要；改动后重载插件 |
 
@@ -36,7 +36,7 @@ get-mcp-server 返回 env/headers 的每个值为 `__EKKO_SECRET_UNCHANGED__`，
 
 ## 审批
 
-默认行为不变。开启 approvalEnabled 后，run_command/write_file/edit_file/memory_write/memory_delete/skill_manage/browser、所有 mcp__ 工具以及 approvalTools 指定工具都走 `run.interactions.approve`。审批卡给出工具及适用的路径、命令/操作预览，不提交文件正文。子轮继承相同 run.config，无法绕开策略。只有 approved 放行；denied/cancelled/timeout/未知结果或宿主缺接口全部拒绝。审批开关不是 OS 沙箱，shell 仍受宿主进程权限控制。
+本轮 permissionMode 为 ask，或配置 approvalEnabled=true 时，run_command/write_file/edit_file/memory_write/memory_delete/skill_manage/browser、所有 mcp__ 工具以及 approvalTools 指定工具都走 `run.interactions.approve`。审批卡给出工具及适用的路径、命令/操作预览，另以工具名和完整参数的 SHA-256 摘要作为 scopeKey。同一路径写入不同正文需要分别授权。Studio 0.8.34 的 full_access 自动批准请求；较旧宿主未提供 permissionMode 时继续使用 approvalEnabled。子轮继承相同 run.config，无法绕开策略。只有 approved 放行；denied/cancelled/timeout/未知结果或宿主缺接口全部拒绝。审批开关不是 OS 沙箱，shell 仍受宿主进程权限控制。
 
 ## checkpoint 恢复
 

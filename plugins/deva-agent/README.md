@@ -25,14 +25,12 @@
   - **模型**（`views: model`，icon `settings`）：读写桌面模型与身份绑定、获取供应商模型列表；密钥只回显状态。
   - **记忆**（`views: memory`，icon `book`）：单列表查看可用的全局/角色/项目记忆，同页新增、编辑、删除；与桌面共用文件，见下方共享记忆说明。
 
-## Studio 0.8.33 兼容基线
+## Studio 0.8.34 兼容基线
 
-插件 0.8.54 随附 SDK 公共类型与指南和 Studio 0.8.33 发行包中的 `dist/plugin-sdk` 同步，
-SDK 包版本仍为 1.0.0，插件 `apiVersion` 与 `agentApiVersion` 均为 1，Node 要求 ≥20。
-manifest 不声明宿主 semver 下限；0.8.33 是本次核对的宿主基线，不代表未经测试的其它版本。
-新增的 `management.getAccount/getQuota/login` 都是可选接口；Deva 使用已有模型配置通道，
-不注册原生 CLI 账号或配额钩子。身份、MCP、Skill、模型、记忆五个设置视图仍通过
-`mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主，存储和检查点格式无需迁移。
+插件 0.8.56 对齐 Studio 0.8.34 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
+Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时，高风险工具执行前会请求宿主审批，
+同一操作可按工具名及完整参数的摘要复用会话授权。权限切换从下一轮生效。
+身份、MCP、Skill、模型和记忆五个设置视图通过 `mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主。
 
 升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功
 不能证明 Desktop 已打开新页面；界面验收必须在已授权的真实 Studio Desktop 上另行确认。
@@ -255,7 +253,7 @@ https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e
 
 历史附件与本轮附件统一做授权根/预算/过期校验；二进制仅返回明确的 metadata_only 和绝对路径。MCP 配置编辑对 env/headers 采用固定掩码：未改保留、新字符串替换、null 清除。Agent 已实现 checkpoint 恢复，完成调用不重放，结果未知时先核对。
 
-插件设置新增附件预算与显式授权根；高风险工具审批和 Hermes/Ekko 普通单聊 compression **默认关闭**。后者运行时探测宿主接口，不改变 Deva 的历史。详细默认值、错误码、迁移、审批覆盖面、恢复限制与发布条件见 [运行说明](docs/OPERATIONS.md)。
+插件设置新增附件预算与显式授权根；高风险工具按本轮宿主权限模式审批，Hermes/Ekko 普通单聊 compression 默认关闭。详细默认值、错误码、迁移、审批覆盖面、恢复限制与发布条件见 [运行说明](docs/OPERATIONS.md)。
 
 ## Skill 设置页
 

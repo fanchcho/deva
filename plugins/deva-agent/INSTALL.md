@@ -63,9 +63,8 @@ unset STUDIO_ADMIN_PASSWORD
 
 ## 5. 更新、回滚与排错
 
-Studio 0.8.33 仍使用 API v1 插件、同源 `plugin-frame.html`、`studio.plugin.init`
-初始化及 `rpc` 请求桥；0.8.54 的随附 SDK/指南已同步到该发行包。新增的 Agent 账号、
-配额与登录钩子为可选项，不要求 Deva 提供或迁移现有配置。
+Studio 0.8.34 使用 API v1、同源 `plugin-frame.html`、`studio.plugin.init` 和 `rpc` 桥。
+Deva 0.8.56 接入本轮 `permissionMode`。单聊要逐次确认高风险操作，请在宿主选择 `ask`。
 
 升级前备份注册表 `plugins/global/state.json` 与该插件记录的 `directory` 全目录。
 若记录有 `developmentDirectory`，先通过上述 PATCH 接口传 `action:"stop-development"`

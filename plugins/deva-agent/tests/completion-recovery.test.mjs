@@ -68,6 +68,28 @@ for (const outcome of ['approved', 'denied', 'cancelled', 'timeout']) test(`appr
   await f.execute(null, async () => ++step === 1 ? { text: '', toolCalls: [call('a')] } : { text: 'done', toolCalls: [] }, async () => { effects++; return 'ok' })
   assert.equal(effects, outcome === 'approved' ? 1 : 0)
 })
+test('Studio ask mode gates writes with the plugin switch off and scopes approval to the complete operation', async () => {
+  const f = fixture()
+  const requests = []
+  f.run.permissionMode = 'ask'
+  f.run.config = { approvalEnabled: false }
+  f.run.interactions = { approve: async request => {
+    requests.push(request)
+    return { outcome: 'denied' }
+  } }
+  const changed = { ...call('c'), arguments: '{"path":"x","content":"b"}' }
+  let effects = 0
+  let step = 0
+  await f.execute(null, async () => ++step === 1
+    ? { text: '', toolCalls: [call('a'), call('b'), changed] }
+    : { text: 'done', toolCalls: [] }, async () => { effects++; return 'written' })
+  assert.equal(effects, 0)
+  assert.equal(requests.length, 3)
+  assert.match(requests[0].scopeKey, /^[a-f0-9]{64}$/)
+  assert.equal(requests[0].scopeKey, requests[1].scopeKey)
+  assert.notEqual(requests[0].scopeKey, requests[2].scopeKey)
+  assert.deepEqual(requests[0].input, { tool: 'write_file', path: 'x' })
+})
 test('enabled approval fails closed on older hosts with no approve method', async () => {
   await assert.rejects(approveTool({ config: { approvalEnabled: true } }, call('a')), /宿主不支持/)
 })

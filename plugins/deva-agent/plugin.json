@@ -136,7 +136,7 @@
       }
     }
   },
-  "version": "0.8.55",
+  "version": "0.8.56",
   "apiVersion": 1,
   "author": {
     "name": "fanchcho",
@@ -252,7 +252,7 @@
       },
       "approvalEnabled": {
         "type": "boolean",
-        "description": "高风险工具执行前请求宿主审批；默认关闭。",
+        "description": "为高风险工具请求宿主审批。Studio 的 ask 模式始终请求审批，full_access 由宿主自动批准。",
         "default": false
       },
       "approvalTools": {

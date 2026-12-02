@@ -355,7 +355,7 @@ export async function runAgentTurn({
       if (limited) await subagentSlots.acquire()
       try {
         checkCancelled(run.signal)
-        await approveTool(run, call)
+        await approveTool(run, call, parsed.value)
         checkCancelled(run.signal)
         await checkpoint?.started(call)
         // callId 供子智能体派生记录用（确定性派生 ID）；depth 供子轮拒绝再派生。

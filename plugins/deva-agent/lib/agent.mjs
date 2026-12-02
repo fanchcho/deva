@@ -172,7 +172,7 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
         },
       },
     },
-    features: { surfaces: ['chat', 'group-chat', 'workflow', 'api'], streaming: true, resume: true },
+    features: { surfaces: ['chat', 'group-chat', 'workflow', 'api'], streaming: true, resume: true, permissionModes: ['full_access', 'ask'] },
     runtime: {
       async createSession(session) {
         let disposed = false
