@@ -2321,7 +2321,7 @@
         },
         "authProbe": {
           "type": "object",
-          "description": "本次列表请求是否真的证明了凭据可用：models 请求不强制鉴权时，200 只代表匿名可读，不能证明 Key 有效；chat 端点才是判据。",
+          "description": "本次列表请求的凭据状态与本地结论：列表请求的 200 只代表目录可读，不能证明对话可用；本版不发送 chat/completions 探测，chatAuthorized 通常为 unverified 或 absent。",
           "properties": {
             "sentAuthorization": {
               "type": "boolean",
@@ -2329,8 +2329,9 @@
             },
             "chatAuthorized": {
               "type": "string",
-              "description": "用同一凭据对该 Base URL 的鉴权结论：authorized=上游在接受该凭据（仅探测鉴权，不产生生成）；unauthorized=上游拒绝；absent=本次没有可用 Key，无法证明；unknown=探测未完成（网络/批准等）。",
+              "description": "用同一凭据对模型目录的本地结论：unverified=列表请求已带 Key，但为避免额外模型请求没有发送 chat/completions 探测，列表成功不代表对话可用；absent=本次没有可用 Key；authorized/unauthorized/unknown 为旧版探测值，仅保留兼容读取。",
               "enum": [
+                "unverified",
                 "authorized",
                 "unauthorized",
                 "absent",

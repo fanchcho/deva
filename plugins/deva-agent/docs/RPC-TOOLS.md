@@ -104,7 +104,7 @@ MCP 当前走合并适配器，selected 为兼容字段；save-mcp-selection 不
 ### list-provider-models
 
 - 输入：`{baseUrl: string (≤2048字符), apiKey?: string (≤4096字符), modelRef?: string (≤512字符)}`
-- 输出：`{models: [{id: string, contextWindow?: integer (≤9007199254740991), maxOutput?: integer (≤9007199254740991), maxInput?: integer (≤9007199254740991)}], authProbe?: {sentAuthorization: boolean, chatAuthorized: authorized / unauthorized / absent / unknown, chatHttp?: integer (≤599), reason?: string (≤512字符)}}`
+- 输出：`{models: [{id: string, contextWindow?: integer (≤9007199254740991), maxOutput?: integer (≤9007199254740991), maxInput?: integer (≤9007199254740991)}], authProbe?: {sentAuthorization: boolean, chatAuthorized: unverified / authorized / unauthorized / absent / unknown, chatHttp?: integer (≤599), reason?: string (≤512字符)}}`
 
 ### get-skills
 

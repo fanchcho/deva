@@ -127,9 +127,11 @@ test('symptom: desktop key resolved (injected decoder) → same POST /chat/compl
   assert.deepEqual(deltas, ['ok'])
   const chatCall = seen.find(item => item.method === 'POST' && item.url === '/v1/chat/completions')
   assert.equal(chatCall.authorized, true, '注入解密器后对话请求带上了桌面 Key')
-  // 拉模型也应带上同一把 Key。
+  // 拉模型也应带上同一把 Key；但目录读取不能额外发 chat 探测。
+  const chatCallsBefore = seen.filter(item => item.method === 'POST' && item.url === '/v1/chat/completions').length
   const discovery = await discoverModels(run, { baseUrl })
-  assert.equal(discovery.authProbe.chatAuthorized, 'authorized')
+  assert.equal(discovery.authProbe.chatAuthorized, 'unverified')
+  assert.equal(seen.filter(item => item.method === 'POST' && item.url === '/v1/chat/completions').length, chatCallsBefore, '目录读取不应多发 chat 请求')
   assert.ok(seen.filter(item => item.url === '/v1/models').every(item => item.authorized))
 })
 

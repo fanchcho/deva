@@ -83,14 +83,15 @@ test('real GET shares exact approval and server credential scope; no host catalo
   await saveModelSelection(run, { baseUrl, modelName: 'manual', apiKey: key })
   const result = await discoverModels(run, { baseUrl: baseUrl + '/' })
   assert.deepEqual(result.models, [{ id: 'cn:available', contextWindow: 64000 }, { id: 'without-length' }])
-  // 列表请求带凭据；随后的鉴权探测同样带凭据（用于区分「列表能用」与「对话可用」）。
+  // 列表请求带凭据；但绝不为了鉴权再发一条 chat/completions 探测（避免每轮多一次模型请求）。
   assert.deepEqual(seen.filter(item => item.path === '/v1/models'), [{ method: 'GET', path: '/v1/models', authorized: true }])
-  assert.ok(seen.some(item => item.method === 'POST' && item.path === '/v1/chat/completions' && item.authorized), '鉴权探测走到 chat 端点且带同一凭据')
-  assert.equal(result.authProbe.chatAuthorized, 'authorized')
+  assert.equal(seen.filter(item => item.method === 'POST' && item.path === '/v1/chat/completions').length, 0, '列表读取不应产生任何 chat 请求')
+  assert.equal(result.authProbe.chatAuthorized, 'unverified')
+  assert.match(result.authProbe.reason, /没有发送 chat\/completions 探测/)
   assert.equal(JSON.stringify(result).includes(key), false)
   const beforeRejected = seen.length
   await assert.rejects(discoverModels({ ...run, config: { ...run.config, modelTrustedBases: [] } }, { baseUrl }), /modelTrustedBases/)
-  assert.equal(seen.length, beforeRejected, '未批准的地址一个请求都不发（含鉴权探测）')
+  assert.equal(seen.length, beforeRejected, '未批准的地址一个请求都不发')
   const otherBase = baseUrl + '/other'
   run.config.modelTrustedBases.push(otherBase)
   await discoverModels(run, { baseUrl: otherBase })

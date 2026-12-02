@@ -77,7 +77,7 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 - 迁移只对授权账号发生：匹配同地址＋模型的 Desktop provider 时重用；否则导入一个独立提供方。已有有效桌面默认不覆盖，旧选择保留在候选项里；没有有效默认才采用可迁移旧值。迁移成功后删除原私有路由；需要批准的新增地址未经允许时明确报错并保留旧记录。只有旧 Studio 目录 ID、没有可解释的路由时提示重新选择。
 - API Key 存 Studio 服务端用户 + Profile，按 providerId 与规范化 Base URL 绑定；不写 Desktop 配置，不读/解密 Electron safeStorage 明文。省略保留，空串清除；已存在桌面凭据的 provider 更换 URL 被拒。修改环境复用同一 Desktop 路径时，不把旧地址 Key 带到新地址。
 - 本机、内网与 HTTP 只有在管理员精确配置 `modelTrustedBases` 时允许直连。旧 `allowNonPublic` 输入与 `modelNetworkConsent` 不会授予网络权限。DNS 固定、出站不继承重定向；错误状态、非 SSE 或连接失败不回退。新版强度 `low/medium/high/xhigh/max` 写桌面 `activeEffort`，默认不发送；旧版专有 `minimal` 不改写成其他档位。
-- `global.listModels` 返回 SDK `AgentModelCatalog`：桌面启用项 + 每个已启用 OpenAI provider 的 `/models` 去重结果，`scope=available`，不返回 Key/路由地址。远端失败不清空本地项，原因进入 `message`；没有候选且失败时为 `status=error`。宿主 0.8.30 对 ready 的 message 不显示，详细原因在插件模型页查看。
+- `global.listModels` 返回 SDK `AgentModelCatalog`：桌面启用项 + 每个已启用 OpenAI provider 的 `/models` 去重结果，`scope=available`，不返回 Key/路由地址。远端失败不清空本地项，原因进入 `message`；没有候选且失败时为 `status=error`。目录读取只发 `GET /models`，**绝不发 chat/completions 探测**（旧的探测会在每次刷新时多请求一次列表第一个模型，如 gpt-6.1-sol）。宿主 0.8.30 对 ready 的 message 不显示，详细原因在插件模型页查看。
 - 具体项 ID 为 `deva-model:` + `encodeURIComponent(providerId:modelId)`；模型名可含冒号。空 model、`default` 和旧 `deva-direct` 跟随身份/桌面默认；`default` 为 SDK 默认条目，旧 ID 以 hidden 条目保留兼容。宿主自己生成“Agent 默认模型”行并去重默认的具体模型。
 - 会话具体选择由 Studio 保存并以 `run.model` 注入：scoped 直接按其中的 `provider/model/apiMode` 与短期 `baseUrl`/`token` 租约发送，不解析身份绑定或桌面默认，缺字段时在发送前报错；global 运行把 `run.model.model` 解析为 Deva 目录中的具体模型，provider 被删除/禁用或模型被明确禁用即报错，不回退。不修改 `~/.deva/config.json` 的默认引用或身份绑定，也不新增持久化目录真源。远端专有模型按已配置 provider 的地址与该账号/Profile 的凭据运行；所有真实网络仍复核批准。会话显式强度优先于默认，上游拒绝时不移除参数重试。
 
@@ -374,18 +374,20 @@ get-model-selection/list-provider-models 等待上限20秒，超时显示 RPC_TI
 
 外部技能的 edit/delete 由宿主拒绝（400 Only local skills can be edited/deleted）。新建接口不声明外部目标目录，不能承诺落盘到调用者指定的临时目录；本插件不猜测 path/directory 参数。外部样本的真实验证包含读取、支持文件、启停和拒绝编辑/删除，不等同于 local CRUD 成功。
 
-## 0.8.47 桌面密钥解密诊断（Windows）
+## 模型目录鉴权提示
 
-`list-provider-models` 的返回在 `models` 之外新增 **`authProbe`**（`modelDiscoveryView.authProbe`）：
+`list-provider-models` 的返回在 `models` 之外带有 **`authProbe`**（`modelDiscoveryView.authProbe`）：
 
 | 字段 | 含义 |
 | --- | --- |
 | `sentAuthorization` | 拉列表时是否携带 `Authorization`（只有拿到可用 Key 才会带）。 |
-| `chatAuthorized` | `authorized` = 同一凭据在 `POST {base}/chat/completions` 通过鉴权；`unauthorized` = 被 401/403 拒绝；`absent` = 本次没有可用 Key，**列表 200 不能证明对话可用**；`unknown` = 探测未完成（网络/批准等）。 |
-| `chatHttp` | 鉴权探测的 HTTP 状态（未知时省略）。 |
+| `chatAuthorized` | `unverified` = 列表请求已带 Key，但**没有**发送 chat/completions 探测（避免额外模型请求）；`absent` = 本次没有可用 Key，**列表 200 不能证明对话可用**；`authorized` / `unauthorized` / `unknown` 是旧版探测值，仅保留兼容读取。 |
+| `chatHttp` | 旧版鉴权探测的 HTTP 状态（本版不产生，可能省略）。 |
 | `reason` | 可操作说明；不含凭据。 |
 
-鉴权探测故意发送 `{"model": "...", "messages": []}` 这种**结构不合法**的请求，只到鉴权层：401/403 判 `unauthorized`，其它 4xx/5xx 判 `authorized`（说明鉴权已过、只是请求体不合规），**不产生生成、不花 token**。`GET {base}/models` 是否强制鉴权取决于网关，**不能**把「列表 200」当作凭据有效的通用证据，页面文案也不得这么写。
+**本版不再发送任何 `POST {base}/chat/completions` 鉴权探测。** 过去为了区分「列表 200」与「对话 401」，会在每次模型目录刷新时额外发一条 `{"model": "<列表第一个模型>", "messages": []}` 请求；当列表第一个模型是 `gpt-6.1-sol` 时，用户会看到每轮多请求一次 GPT。该探测对判断凭据价值有限（不同网关口径不同），却会占用上游请求与配额，已删除。`GET {base}/models` 是否强制鉴权取决于网关，**不能**把「列表 200」当作凭据有效的通用证据，页面文案也不得这么写。
+
+## 0.8.47 桌面密钥解密诊断（Windows）
 
 ### 解密原因码（`desktop-secrets.mjs`）
 

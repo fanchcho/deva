@@ -1745,7 +1745,9 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
             ? copy('注意：同一凭据在对话端点被上游拒绝（HTTP ' + (probe.chatHttp || '401/403') + '）；列表成功是匿名可读，不代表对话可用。', 'Note: the same credential was rejected by the chat endpoint (HTTP ' + (probe.chatHttp || '401/403') + '). Listing worked anonymously, not because the key is valid.')
             : probe.chatAuthorized === 'authorized'
               ? copy('鉴权成功', 'Authentication succeeded')
-              : ''
+              : probe.chatAuthorized === 'unverified'
+                ? copy('列表请求已带 Key；未额外发送对话探测（避免多一次模型请求），对话是否可用以实际对话为准。', 'Listing used the key; no extra chat probe was sent. Actual chat is the source of truth.')
+                : ''
         if (note) message.textContent += '\n' + note
       }
       search.hidden = choices.hidden = !models.length

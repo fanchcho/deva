@@ -25,7 +25,7 @@ async function upstream(t, handler) {
 
 test('Agent catalog merges all enabled providers, deduplicates and never writes Desktop configuration', async t => {
   const calls = []
-  const base = await upstream(t, (req, res) => { calls.push(req.url); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'local' }, { id: 'remote:one' }, { id: 'off' }, { id: 'remote:one' }] })) })
+  const base = await upstream(t, (req, res) => { calls.push({ method: req.method, url: req.url }); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: 'local' }, { id: 'remote:one' }, { id: 'off' }, { id: 'remote:one' }] })) })
   const run = setup(base, [{ id: 'two', name: 'Two', enabled: true, adapter: 'openai', apiHost: base, models: [] }])
   const before = readFileSync(file, 'utf8')
   const catalog = await listAgentModels(run)
@@ -35,6 +35,7 @@ test('Agent catalog merges all enabled providers, deduplicates and never writes 
   assert.equal(concrete.length, 5)
   assert.equal(new Set(concrete.map(m => m.id)).size, 5)
   assert.equal(calls.length, 2)
+  assert.ok(calls.every(item => item.method === 'GET'), '模型目录读取不得额外发 chat/completions 探测')
   assert.equal(JSON.stringify(catalog).includes(base), false)
   assert.equal(readFileSync(file, 'utf8'), before)
   const selected = await readCustomModel({ ...run, mode: 'global', model: { model: agentModelId('two:remote:one') } })

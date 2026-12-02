@@ -908,6 +908,15 @@ test('model page warns that a successful /models fetch does not prove chat works
   const fetch2 = findAll(rejected, node => node.tag === 'button' && node.textContent === '刷新远端模型列表')[0]
   await fetch2.onclick()
   assert.match(findAll(rejected, node => node.textContent).map(node => node.textContent).join('\n'), /同一凭据在对话端点被上游拒绝/)
+  const unverifiedPage = await mountPage(fakeContext('zh', async name => {
+    if (name === 'get-model-selection') return { ...current, hasApiKey: true, keySource: 'plugin' }
+    return { models: [{ id: 'm1' }], authProbe: { sentAuthorization: true, chatAuthorized: 'unverified', reason: '未发送探测' } }
+  }, { view: 'model' }))
+  const fetch3 = findAll(unverifiedPage, node => node.tag === 'button' && node.textContent === '刷新远端模型列表')[0]
+  await fetch3.onclick()
+  const texts3 = findAll(unverifiedPage, node => node.textContent).map(node => node.textContent).join('\n')
+  assert.match(texts3, /未额外发送对话探测/)
+  assert.equal(/鉴权成功/.test(texts3), false)
 })
 
 test('model page no longer exposes the temporary keychain diagnostics entry', async () => {
