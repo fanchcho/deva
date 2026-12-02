@@ -2,7 +2,8 @@
 
 把 Deva 这个仓库做成一个 **Ekko Studio 插件 Agent**：装进 Studio 后，它在 Agent 列表里叫
 `Deva`（宿主 id `plugin:deva/deva`），选中即可对话——读代码、改代码、跑 `pnpm typecheck` /
-`pnpm build`，推理使用 Deva 设置中的桌面共享模型路由和当前账号凭据。
+`pnpm build`。scoped 会话直接使用 Studio 会话所选的模型与宿主注入的模型代理；global 模式才使用
+Deva 设置中的桌面共享模型路由和当前账号凭据。
 
 **身份可选**：同一个 Agent 可以按所选身份说话，目前两个身份都取自本仓库的角色定义——
 
@@ -39,8 +40,8 @@ Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时
 
 ```
 Studio 选中 Agent「Deva」并选模型
-  → 宿主注入 scoped 模型代理（baseUrl + token，仅本轮有效）
-  → 本插件运行一轮 agent loop（lib/loop.mjs）；按 Deva 设置直连模型 API
+  → 宿主按会话选择注入 scoped 模型代理（provider/model/apiMode + baseUrl + token，仅本轮有效）
+  → 本插件运行一轮 agent loop（lib/loop.mjs）；scoped 用该代理，global 用 Deva 设置的直连配置
       ├─ 系统提示词：Deva 人设 + 工具纪律 + 记忆规则段 + 本轮读到的项目事实
       │        （lib/prompt.mjs、lib/memory-prompt.mjs、lib/project.mjs；记忆索引随消息下发，不进 system）
       ├─ 模型调用：chat_completions / anthropic_messages / codex_responses 三种协议（lib/model.mjs）
@@ -60,11 +61,11 @@ Studio 选中 Agent「Deva」并选模型
 
 共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型配置与故障排查](INSTALL-STUDIO-MODEL.md)。
 
-Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。从 0.8.55 起，`scoped` 和 `global` 均需要可用的 Deva 路由；缺失配置或读取授权时明确报错，不回退宿主会话模型。scoped 的 provider/model/apiMode 仍须通过宿主入口校验；Deva 按身份绑定、桌面默认的顺序解析直连配置，解析出的模型名必须与 scoped 会话选择完全一致才发送请求，强度来自 models.activeEffort，模型页保存后下一轮读取。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
+**scoped 与 global 的模型来源不同**：scoped 会话以 Studio 会话所选模型为唯一依据，直接使用宿主注入的 `run.model`（provider/model/apiMode + 短期 `baseUrl`/`token` 代理），不读取身份模型绑定或桌面默认；即使桌面默认是另一个模型也不会替换会话选择。`run.model` 缺模型名、代理地址或令牌时明确报错并说明缺什么，绝不退回桌面默认或另一个模型。global 模式（以及模型页/身份绑定）才使用 Deva 桌面模型配置：直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型，公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行；直连失败直接报错。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
 
 ### 会话模型选择器
 
-在会话中选择 Deva → 全局 → 底部模型按钮，目录显示桌面本地模型与各 provider 远端 `/models` 的合并结果。“Agent 默认模型”表示跟随当前身份/桌面默认；点具体模型固定当前会话，不改桌面默认。弹窗“刷新”重新获取目录，失败保留本地项；详细批准/连接错误在 Deva 设置 → 模型查看。会话弹窗的保存方式和按钮可用性由宿主版本决定，本插件源码不能保证具体宿主 UI 行为。
+scoped 模式下，会话的模型选择完全由 Studio 提供并原样注入；插件不会用 Deva 模型页或身份绑定覆盖它。global 模式下，插件 `global.listModels` 返回桌面本地模型与各 provider 远端 `/models` 的合并结果；“Agent 默认模型”表示跟随当前身份/桌面默认，点具体模型固定当前会话，不改桌面默认。弹窗“刷新”重新获取目录，失败保留本地项；详细批准/连接错误在 Deva 设置 → 模型查看。会话弹窗的保存方式和按钮可用性由宿主版本决定，本插件源码不能保证具体宿主 UI 行为。
 
 ## Agent 能力
 

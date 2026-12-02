@@ -16,7 +16,7 @@ import { resolveIdentityId } from './selection.mjs'
 import { loadIdentityRecord } from './deva-home.mjs'
 import { readCustomModel, resolveRunEffort } from './model-selection.mjs'
 import { listAgentModels } from './agent-model-catalog.mjs'
-import { createCustomModel } from './studio-model.mjs'
+import { createCustomModel, createScopedModel } from './studio-model.mjs'
 import { applyInputIdentity } from './commands.mjs'
 import { buildSystemPrompt } from './prompt.mjs'
 import { formatSkillListing, listSkills } from './skills.mjs'
@@ -46,8 +46,8 @@ const SKILLS_TTL = 30000
  */
 
 const GLOBAL_NEEDS_MODEL = 'Deva 的「Agent 自带模型」模式需要直连配置：请在 Deva → 设置 → 模型 填写 Base URL 和模型名并保存，保存后重试。'
-const SCOPED_NEEDS_MODEL = 'scoped 模式缺少 Deva 模型配置或读取授权：请在 Deva → 设置 → 模型填写 Base URL 和模型名并保存，检查身份模型绑定及 sharedDevaUserId；未回退到 Studio 模型'
-const INSTRUCTION = `Deva Agent 需要 Studio 注入的模型（scoped 模式）。在 Agent 管理里为它选择模型，或在会话里切换到一个已配置的模型后重试。`
+const SCOPED_NEEDS_MODEL = 'scoped 模式需要会话选择模型且 Studio 注入的模型代理可用：请在会话模型选择器选择一个已配置的模型后重试；未回退到其他模型'
+const INSTRUCTION = `Deva Agent 需要 Studio 注入的模型（scoped 模式）。请在会话模型选择器选择一个已配置的模型后重试。`
 
 /** 宿主注入的 run.mcpServers 条目 → 本插件客户端的配置形状（宿主条目可能省掉 type）。 */
 function injectedServers(injected) {
@@ -203,7 +203,7 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
             return diagnostics.execute(run, async run => {
               if (disposed) throw new Error('本会话已释放')
               run = { ...run, desktopActivationUserId: plugin?.identity?.userId }
-              if (run.mode !== 'global' && (!run.model?.baseUrl || !run.model?.token)) throw new Error(INSTRUCTION)
+              if (run.mode !== 'global' && !run.model) throw new Error(INSTRUCTION)
               const workspaceDir = run.paths.workspaceDir
               // Studio 原生页面也会修改技能；每轮重新读取，不能沿用上一轮的启停状态。
               skillsCache.invalidate()
@@ -221,9 +221,11 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
               // 身份正文只从 ~/.deva 的身份文件读；文件损坏时这里直接报错，不回退到宿主旧值或内置正文。
               const identity = await loadIdentityRecord(run.config, resolved.id)
               const custom = await readCustomModel(run, resolved.id)
-              // 两种模式均须明确配置 Deva 模型，缺失或无读取授权时不能转用宿主代理。
+              // scoped 只认 Studio 会话选择的模型租约；global 才使用 Deva 桌面直连配置。
               if (!custom) throw new Error(run.mode === 'global' ? GLOBAL_NEEDS_MODEL : SCOPED_NEEDS_MODEL)
-              const model = createCustomModel(run, { ...custom, reasoningEffort: resolveRunEffort(run, custom.reasoningEffort) })
+              const model = run.mode === 'scoped'
+                ? createScopedModel(run, custom)
+                : createCustomModel(run, { ...custom, reasoningEffort: resolveRunEffort(run, custom.reasoningEffort) })
               log.info?.(`deva: 本轮身份=${identity.id}（${identity.name}，来源 ${resolved.source}，文件 ${identity.path}）`)
               const facts = await factsCache.get(workspaceDir)
               const instructions = (input.instructions || []).map(item => item.text).filter(Boolean).join('\n\n')

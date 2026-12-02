@@ -1,4 +1,4 @@
-import { callModel } from './model.mjs'
+import { callModel, StreamAbort } from './model.mjs'
 import { ModelInputError, requestCustomModel } from './custom-model-network.mjs'
 import { DESKTOP_DECRYPT_CODES, MAC_CODES, WIN_CODES, isToolchainFailure } from './desktop-secrets.mjs'
 import { isMacToolchainFailure } from './macos-keychain.mjs'
@@ -41,6 +41,50 @@ function approvalHint(error, baseUrl) {
   const wrapped = new ModelInputError(error.field, error.code, hint)
   wrapped.cause = error
   return wrapped
+}
+
+/**
+ * scoped 模式：只使用 Studio 注入的短期模型租约（baseUrl + token + apiMode）。
+ *
+ * 与 `createCustomModel` 的区别：
+ *  · scoped 的 baseUrl 是 Studio 自己的模型网关（通常是 127.0.0.1），不是用户可以填写的上游地址，
+ *    因此不走 `modelTrustedBases` 的自定义直连审批，也不读桌面凭据；
+ *  · 模型名只取 `run.model.model`（会话选择），永远不替换成桌面默认或身份绑定。
+ *
+ * token 只在本轮使用，错误与增量都要防止回显。
+ */
+export function createScopedModel(run, { baseUrl, modelName, apiMode = 'chat_completions', apiKey: token = '', reasoningEffort = '' }) {
+  if (!baseUrl) throw new Error(`scoped 会话模型「${modelName || '未选择'}」缺少 Studio 注入的模型代理地址；未发送模型请求`)
+  return async ({ onDelta = noop, onReasoning = noop, ...options }) => {
+    const text = token ? protectDelta(onDelta, token) : null
+    const reasoning = token ? protectDelta(onReasoning, token) : null
+    let result
+    try {
+      result = await callModel({
+        ...options,
+        apiMode,
+        model: {
+          model: modelName,
+          ...(run.model?.contextWindow ? { contextWindow: run.model.contextWindow } : {}),
+          ...(run.model?.outputLimit ? { outputLimit: run.model.outputLimit } : {}),
+          ...(reasoningEffort ? { reasoningEffort } : {}),
+        },
+        baseUrl, token,
+        onDelta: text?.emit ?? onDelta,
+        onReasoning: reasoning?.emit ?? onReasoning,
+      })
+    } catch (error) {
+      if (error instanceof StreamAbort) throw error
+      if (/HTTP (401|403)/.test(error.message)) {
+        throw new Error(`${error.message}；scoped 会话模型「${modelName}」的提供商凭据不可用：请在 Studio 模型设置中检查该提供商的 API Key。未回退到其他模型`)
+      }
+      throw new Error(`scoped 会话模型「${modelName}」请求失败：${error.message}；未回退到其他模型`)
+    }
+    if (token && (result.text.includes(token) || JSON.stringify(result.toolCalls).includes(token))) throw reflectedKeyError()
+    await text?.flush()
+    await reasoning?.flush()
+    return result
+  }
 }
 
 /** Uses only the selected endpoint and its own key, never the scoped lease or Studio Model API. */

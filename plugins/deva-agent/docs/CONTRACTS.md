@@ -31,7 +31,7 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 | `getStatus` | `{ installed: true, version, source: 'plugin' }` | 内置实现，无外部引擎，所以恒为已安装 |
 | `management.settings` | `{ viewId: 'identity' }` | 从宿主 Agent 管理打开身份页；侧栏可切换 MCP、Skill、模型和记忆 |
 | 注册数量 | 1 个：`plugin:deva/deva`（通用，身份可切） | `createAgentDefinition({ identityId })` 仍可造固定身份 Agent，但正常安装只注册通用那一个 |
-| `modes.scoped.protocols` | `chat_completions` / `anthropic_messages` / `codex_responses` | 宿主运行仍为 scoped；宿主校验并注入代理，Deva 直连前校验 run.model.model 与身份绑定或桌面默认解析出的模型名完全一致，缺配置或模型名冲突时在发送前报错 |
+| `modes.scoped.protocols` | `chat_completions` / `anthropic_messages` / `codex_responses` | 宿主运行仍为 scoped；宿主按会话选择注入模型代理（provider/model/apiMode + baseUrl + token）。Deva 直接使用该租约，不读身份绑定或桌面默认；缺模型名/代理地址/令牌时在发送前报错，绝不换模型 |
 | `modes.global` | 省略 | 不使用宿主 global 原生引擎模式 |
 | `features` | surfaces `chat`/`group-chat`/`workflow`/`api`，`streaming: true`，`resume: true` | 实现 checkpoint()/resumeState，已完成调用不重放，结果未知的操作不自动重试 |
 
@@ -73,13 +73,13 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 | `save-persona-model` | `{personaId,modelRef}` | 只改身份文件的 `model`，空 ref 删除覆盖；读回同模型页 |
 
 - 管理员显式指定 `sharedDevaUserId`，只有该账号可访问桌面模型；未授权只显示提示，不读取旧私有路由。路径依次为 `sharedDevaHome`、Studio 进程的 `DEVA_HOME`、`~/.deva`。共享目录和文件必须同 OS 用户、同文件系统，保留 POSIX 归属、安全文件类型和写前原文比对。两端不跨机器自动传输配置。
-- 桌面唯一真源：`config.json.models.providers[].{adapter,apiHost,models[]}`、`activeModelId`、`activeEffort`；模型引用按首个冒号拆开。`personas/*.md` 的有效绑定优先于桌面默认。未选中时不造默认；从 0.8.55 起 `scoped/global` 无路线或读取授权均报错，不回退宿主代理。已有明确选择但适配器不是 OpenAI Chat Completions 或无明确地址时，Studio 推理报错，不冒用其它协议。桌面不修改运行中快照，外部保存前请退出桌面 Deva、保存后重新打开。
+- 桌面唯一真源：`config.json.models.providers[].{adapter,apiHost,models[]}`、`activeModelId`、`activeEffort`；模型引用按首个冒号拆开。`personas/*.md` 的有效绑定优先于桌面默认。未选中时不造默认；global 无路线或读取授权时明确报错，不回退宿主代理。scoped 不使用桌面路由：它只认宿主按会话选择注入的模型租约，桌面默认/身份绑定不得替换会话模型。已有明确选择但适配器不是 OpenAI Chat Completions 或无明确地址时，global 推理报错，不冒用其它协议。桌面不修改运行中快照，外部保存前请退出桌面 Deva、保存后重新打开。
 - 迁移只对授权账号发生：匹配同地址＋模型的 Desktop provider 时重用；否则导入一个独立提供方。已有有效桌面默认不覆盖，旧选择保留在候选项里；没有有效默认才采用可迁移旧值。迁移成功后删除原私有路由；需要批准的新增地址未经允许时明确报错并保留旧记录。只有旧 Studio 目录 ID、没有可解释的路由时提示重新选择。
 - API Key 存 Studio 服务端用户 + Profile，按 providerId 与规范化 Base URL 绑定；不写 Desktop 配置，不读/解密 Electron safeStorage 明文。省略保留，空串清除；已存在桌面凭据的 provider 更换 URL 被拒。修改环境复用同一 Desktop 路径时，不把旧地址 Key 带到新地址。
 - 本机、内网与 HTTP 只有在管理员精确配置 `modelTrustedBases` 时允许直连。旧 `allowNonPublic` 输入与 `modelNetworkConsent` 不会授予网络权限。DNS 固定、出站不继承重定向；错误状态、非 SSE 或连接失败不回退。新版强度 `low/medium/high/xhigh/max` 写桌面 `activeEffort`，默认不发送；旧版专有 `minimal` 不改写成其他档位。
 - `global.listModels` 返回 SDK `AgentModelCatalog`：桌面启用项 + 每个已启用 OpenAI provider 的 `/models` 去重结果，`scope=available`，不返回 Key/路由地址。远端失败不清空本地项，原因进入 `message`；没有候选且失败时为 `status=error`。宿主 0.8.30 对 ready 的 message 不显示，详细原因在插件模型页查看。
 - 具体项 ID 为 `deva-model:` + `encodeURIComponent(providerId:modelId)`；模型名可含冒号。空 model、`default` 和旧 `deva-direct` 跟随身份/桌面默认；`default` 为 SDK 默认条目，旧 ID 以 hidden 条目保留兼容。宿主自己生成“Agent 默认模型”行并去重默认的具体模型。
-- 会话具体选择由 Studio 保存并以 `run.model.model` 注入；global 运行优先解析它，provider 被删除/禁用或模型被明确禁用即报错，不回退。不修改 `~/.deva/config.json` 的默认引用或身份绑定，也不新增持久化目录真源。远端专有模型按已配置 provider 的地址与该账号/Profile 的凭据运行；所有真实网络仍复核批准。会话显式强度优先于默认，上游拒绝时不移除参数重试。
+- 会话具体选择由 Studio 保存并以 `run.model` 注入：scoped 直接按其中的 `provider/model/apiMode` 与短期 `baseUrl`/`token` 租约发送，不解析身份绑定或桌面默认，缺字段时在发送前报错；global 运行把 `run.model.model` 解析为 Deva 目录中的具体模型，provider 被删除/禁用或模型被明确禁用即报错，不回退。不修改 `~/.deva/config.json` 的默认引用或身份绑定，也不新增持久化目录真源。远端专有模型按已配置 provider 的地址与该账号/Profile 的凭据运行；所有真实网络仍复核批准。会话显式强度优先于默认，上游拒绝时不移除参数重试。
 
 ## 会话内切换的两种文本入口
 
@@ -282,7 +282,7 @@ Studio MCP CRUD 由设置页 RPC 提供，不等同模型工具 `create_mcp`；�
 | --- | --- |
 | 技能接口未授权或无宿主通道 | 工具结果里返回「没有 Studio 宿主通道」或宿主原始报错（如 400 Built-in skill cannot be edited），不当作成功 |
 | 子智能体运行失败 | 工具结果里返回「子智能体「X」运行失败：<原始错误>」，不带假的结论与 ID |
-| 非 scoped 模式或没有注入模型 | 抛错「Deva Agent 需要 Studio 注入的模型（scoped 模式）…」，不静默降级 |
+| scoped 缺少会话模型或注入字段 | 抛错并指出缺模型名 / `run.model.baseUrl` / `run.model.token` 中的哪一项；不静默降级到桌面默认或其它模型 |
 | 模型请求失败 | 抛 `模型请求失败：HTTP <status> <body 前 800 字符>`，token 已打码 |
 | 本轮被取消 | 抛「本轮已被取消」，不发后续事件 |
 | 工具路径越界 | 工具结果里返回「路径越界」，模型可改路径重试 |

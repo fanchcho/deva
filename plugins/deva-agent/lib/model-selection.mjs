@@ -14,6 +14,7 @@ import { DESKTOP_DECRYPT_CODES, MAC_CODES, WIN_CODES, isToolchainFailure, public
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 const LEGACY_EFFORT = 'minimal'
 const LEGACY_PROVIDER = 'deva-studio-shared'
+const SCOPED_API_MODES = ['chat_completions', 'anthropic_messages', 'codex_responses']
 
 function modelStore(run) {
   if (run.identity?.userId == null || !run.state?.profile) throw new Error('缺少 Studio 模型设置的用户或 Profile 作用域')
@@ -232,7 +233,42 @@ function displayBaseUrl(value) {
   }
 }
 
+/**
+ * scoped 模式的唯一模型来源：Studio 本轮注入的模型租约（AgentScopedModel）。
+ *
+ * `run.model` 的 `provider` / `model` 就是会话里选择的供应商与模型；宿主已经按它解析好
+ * `baseUrl` + `token` 的短期模型网关代理。插件只使用这份租约，**不读取 Deva 桌面默认或
+ * 身份模型绑定**——那属于 global 模式/模型页的配置，不能拿来替换会话选择。
+ *
+ * 缺字段时直接报出缺哪个字段并说明去哪里补；绝不退回另一个模型。
+ */
+function readScopedModel(run) {
+  const modelName = typeof run.model?.model === 'string' ? run.model.model.trim() : ''
+  if (!modelName) throw new Error('scoped 会话没有选择模型：请在会话模型选择器选择一个可用模型后重试。未发送模型请求。')
+  const baseUrl = typeof run.model?.baseUrl === 'string' ? run.model.baseUrl.trim() : ''
+  const token = typeof run.model?.token === 'string' ? run.model.token : ''
+  // 宿主 AgentScopedModel 必填 apiMode；旧宿主/测试未提供时按既有默认协议处理。
+  const apiMode = typeof run.model?.apiMode === 'string' && run.model.apiMode ? run.model.apiMode : 'chat_completions'
+  if (!baseUrl) throw new Error(`scoped 会话模型「${modelName}」缺少 Studio 注入的模型代理地址（run.model.baseUrl）：请确认该模型在 Studio 中已配置可用提供商后重试。未发送模型请求。`)
+  if (!token) throw new Error(`scoped 会话模型「${modelName}」缺少 Studio 注入的临时令牌（run.model.token）：请确认该模型在 Studio 中的提供商凭据可用后重试。未发送模型请求。`)
+  if (!SCOPED_API_MODES.includes(apiMode)) throw new Error(`scoped 会话模型「${modelName}」的协议「${apiMode || '未提供'}」不受支持：请重新选择模型。未发送模型请求。`)
+  return {
+    ref: `scoped:${modelName}`,
+    providerId: typeof run.model?.provider === 'string' ? run.model.provider : '',
+    modelName,
+    baseUrl,
+    adapter: 'scoped',
+    apiMode,
+    apiKey: token,
+    credentialSource: 'scoped-lease',
+    scoped: true,
+    ...(typeof run.model?.reasoningEffort === 'string' && run.model.reasoningEffort ? { reasoningEffort: run.model.reasoningEffort } : {}),
+  }
+}
+
 export async function readCustomModel(run, personaId, options = {}) {
+  // scoped 只认会话选择；桌面模型（身份绑定/默认）只服务于 global 模式与模型页。
+  if (run.mode === 'scoped') return readScopedModel(run)
   if (!sharedDevaWritePath(run)) {
     if (run.mode === 'global') throw new Error(desktopWriteDenial(run))
     return null
@@ -245,9 +281,6 @@ export async function readCustomModel(run, personaId, options = {}) {
   if (!explicit && !ref && unresolvedActiveRef(desktop)) throw new Error(`桌面默认模型引用失效：${desktop.models.activeModelId}；请在 Deva → 模型重新选择`)
   const route = explicit || (ref && desktop.resolve(ref)) || desktop.active
   if (!route) return null
-  if (run.mode === 'scoped' && run.model?.model !== route.modelName) {
-    throw new Error(`scoped 会话模型「${run.model?.model || '未选择'}」与 Deva 直连模型「${route.modelName}」不一致。请对齐会话选择与 Deva 身份绑定或默认模型后重试。未发送模型请求。`)
-  }
   if (route.adapter !== 'openai' || !route.baseUrl) {
     throw new Error('当前桌面模型没有可用于 Chat Completions 的地址或适配器；未回退')
   }

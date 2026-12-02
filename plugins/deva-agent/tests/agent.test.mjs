@@ -2,11 +2,10 @@ import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
 import { runAgentTurn } from '../lib/loop.mjs'
 import { createAgentDefinition } from '../lib/agent.mjs'
 import { saveModelSelection } from '../lib/model-selection.mjs'
@@ -356,73 +355,47 @@ test('the memory index is re-read only after a successful memory write or delete
   } finally { await cleanup() }
 })
 
-test('Deva follows the Desktop config on later turns and never falls back after a direct error', async t => {
+test('scoped runs follow the Studio session model on every turn and never read Desktop defaults', async t => {
   const { dir, cleanup } = await workspace()
-  const key = randomBytes(32).toString('hex')
   const seen = []
-  const proxy = createServer((req, res) => {
+  const upstream = createServer((req, res) => {
     let body = ''
     req.on('data', chunk => { body += chunk })
     req.on('end', () => {
-      const { model } = JSON.parse(body)
-      const status = model === 'denied' ? 401 : 200
-      seen.push({ method: req.method, path: req.url, model, authPresent: Boolean(req.headers.authorization), correctCustomBearer: req.headers.authorization === `Bearer ${key}`, status })
-      if (status !== 200) {
-        res.writeHead(status, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ error: req.headers.authorization }))
-        return
-      }
+      const json = JSON.parse(body)
+      seen.push({ path: req.url, model: json.model, auth: req.headers.authorization })
       res.writeHead(200, { 'content-type': 'text/event-stream' })
-      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: model }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`)
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: `model=${json.model}` }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`)
     })
   })
-  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve))
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
   try {
     const { run } = fakeRun(dir)
-    const base = `http://127.0.0.1:${proxy.address().port}`
-    const x = `${base}/x/v1`, y = `${base}/y/compatible`
-    const sharedDevaHome = join(dir, '.deva')
-    run.config = { modelTrustedBases: [x, y], sharedDevaUserId: 1, sharedDevaHome }
-    run.model = { ...run.model, baseUrl: base, model: 'session-model' }
-    run.host = { models: { async respond() { assert.fail('host gateway must not be used') } } }
+    const base = `http://127.0.0.1:${upstream.address().port}/v1`
+    run.config = { modelTrustedBases: [base], sharedDevaUserId: 1, sharedDevaHome: join(dir, '.deva') }
+    // 桌面默认故意设成另一个模型：scoped 不允许使用它。
+    await saveModelSelection(run, { baseUrl: base, modelName: 'desktop-default', apiKey: 'desktop-key' })
+    run.model = { provider: 'custom:magpie', apiMode: 'chat_completions', baseUrl: base, token: 'scoped-token', model: 'gemini-3.1-flash-image' }
     const def = createAgentDefinition({ log: { info() {}, warn() {} } })
     const session = await def.runtime.createSession(run)
     const turn = () => session.run({ input: [{ type: 'text', text: 'hello' }], history: [], instructions: [], options: {} }, run)
     try {
-      await assert.rejects(turn(), /scoped.*Deva.*模型.*未回退/)
-      assert.equal(seen.length, 0, 'missing Deva config must never reach the host model proxy')
-      const savedX = await saveModelSelection(run, { baseUrl: `${x}/`, modelName: 'x', apiKey: key })
-      assert.equal(savedX.baseUrl, x)
-      assert.equal(savedX.modelName, 'x')
-      assert.equal(savedX.hasApiKey, true)
-      await assert.rejects(turn(), /session-model.*「x」.*未发送模型请求/)
-      assert.equal(seen.length, 0)
-      run.model.model = 'x'
-      assert.equal((await turn()).content[0].text, 'x')
-      const file = join(sharedDevaHome, 'config.json')
-      const cfg = JSON.parse(await readFile(file, 'utf8'))
-      const [provider] = cfg.models.providers
-      provider.apiHost = y
-      provider.models = [{ id: 'y', name: 'y', enabled: true }, ...provider.models]
-      cfg.models.activeModelId = `${provider.id}:y`
-      await writeFile(`${file}.tmp`, JSON.stringify(cfg), { mode: 0o600 })
-      await rename(`${file}.tmp`, file)
-      await assert.rejects(turn(), /「x」.*「y」.*未发送模型请求/)
-      assert.equal(seen.length, 1)
-      run.model.model = 'y'
-      assert.equal((await turn()).content[0].text, 'y')
-      await saveModelSelection(run, { baseUrl: y, modelName: 'denied', apiKey: key })
-      run.model.model = 'denied'
-      await assert.rejects(turn(), error => error.message.includes('HTTP 401') && !error.message.includes(key))
-      assert.deepEqual(seen, [
-        { method: 'POST', path: '/x/v1/chat/completions', model: 'x', authPresent: true, correctCustomBearer: true, status: 200 },
-        { method: 'POST', path: '/y/compatible/chat/completions', model: 'y', authPresent: false, correctCustomBearer: false, status: 200 },
-        { method: 'POST', path: '/y/compatible/chat/completions', model: 'denied', authPresent: true, correctCustomBearer: true, status: 401 },
-      ])
+      assert.equal((await turn()).content[0].text, 'model=gemini-3.1-flash-image')
+      assert.deepEqual(seen.map(item => item.model), ['gemini-3.1-flash-image'])
+      assert.equal(seen[0].path, '/v1/chat/completions')
+      assert.equal(seen[0].auth, 'Bearer scoped-token')
+      // 同一会话换模型：下一轮必须就是新模型。
+      run.model.model = 'agnes-2.5-flash'
+      assert.equal((await turn()).content[0].text, 'model=agnes-2.5-flash')
+      assert.deepEqual(seen.map(item => item.model), ['gemini-3.1-flash-image', 'agnes-2.5-flash'])
+      // 会话选择无法解析：明确报错，绝不发请求或退回桌面默认。
+      run.model.model = ''
+      await assert.rejects(turn(), /scoped.*没有选择模型.*未发送模型请求/)
+      assert.equal(seen.length, 2)
       t.diagnostic(JSON.stringify(seen))
     } finally { session.dispose() }
   } finally {
-    await new Promise(resolve => proxy.close(resolve))
+    await new Promise(resolve => upstream.close(resolve))
     await cleanup()
   }
 })

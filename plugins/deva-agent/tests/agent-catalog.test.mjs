@@ -67,11 +67,22 @@ test('unapproved and HTTP failures retain local catalog, and empty failures are 
   assert.match(empty.message, /HTTP 401/)
 })
 
-test('session selection rejects malformed global IDs and conflicting scoped model names', async () => {
+test('session selection rejects malformed global IDs and requires a complete scoped lease', async () => {
   const run = setup('https://example.com/v1')
   for (const id of ['bad', 'deva-model:%FF', agentModelId('one:')]) {
     await assert.rejects(readCustomModel({ ...run, mode: 'global', model: { model: id } }), /无效/)
   }
-  await assert.rejects(readCustomModel({ ...run, mode: 'scoped', model: { model: 'a-studio-id' } }), /a-studio-id.*local.*未发送模型请求/)
-  assert.equal((await readCustomModel({ ...run, mode: 'scoped', model: { model: 'local' } })).modelName, 'local')
+  // scoped 只认宿主租约；缺 baseUrl/token 时明确报缺什么，且绝不改读桌面默认（这里桌面是 one:local）。
+  await assert.rejects(readCustomModel({ ...run, mode: 'scoped', model: { model: 'a-studio-id' } }), /a-studio-id.*run\.model\.baseUrl.*未发送模型请求/)
+  await assert.rejects(readCustomModel({ ...run, mode: 'scoped', model: { model: 'a-studio-id', baseUrl: 'http://127.0.0.1:9/v1' } }), /a-studio-id.*run\.model\.token.*未发送模型请求/)
+  const scoped = await readCustomModel({
+    ...run,
+    mode: 'scoped',
+    model: { provider: 'custom:magpie', model: 'local', apiMode: 'chat_completions', baseUrl: 'http://127.0.0.1:9/v1', token: 'scoped-token' },
+  })
+  assert.equal(scoped.modelName, 'local')
+  assert.equal(scoped.baseUrl, 'http://127.0.0.1:9/v1')
+  assert.equal(scoped.apiKey, 'scoped-token')
+  assert.equal(scoped.credentialSource, 'scoped-lease')
+  assert.equal(scoped.apiMode, 'chat_completions')
 })
