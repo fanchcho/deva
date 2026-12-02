@@ -245,6 +245,9 @@ export async function readCustomModel(run, personaId, options = {}) {
   if (!explicit && !ref && unresolvedActiveRef(desktop)) throw new Error(`桌面默认模型引用失效：${desktop.models.activeModelId}；请在 Deva → 模型重新选择`)
   const route = explicit || (ref && desktop.resolve(ref)) || desktop.active
   if (!route) return null
+  if (run.mode === 'scoped' && run.model?.model !== route.modelName) {
+    throw new Error(`scoped 会话模型「${run.model?.model || '未选择'}」与 Deva 直连模型「${route.modelName}」不一致。请对齐会话选择与 Deva 身份绑定或默认模型后重试。未发送模型请求。`)
+  }
   if (route.adapter !== 'openai' || !route.baseUrl) {
     throw new Error('当前桌面模型没有可用于 Chat Completions 的地址或适配器；未回退')
   }

@@ -395,6 +395,9 @@ test('Deva follows the Desktop config on later turns and never falls back after 
       assert.equal(savedX.baseUrl, x)
       assert.equal(savedX.modelName, 'x')
       assert.equal(savedX.hasApiKey, true)
+      await assert.rejects(turn(), /session-model.*「x」.*未发送模型请求/)
+      assert.equal(seen.length, 0)
+      run.model.model = 'x'
       assert.equal((await turn()).content[0].text, 'x')
       const file = join(sharedDevaHome, 'config.json')
       const cfg = JSON.parse(await readFile(file, 'utf8'))
@@ -404,8 +407,12 @@ test('Deva follows the Desktop config on later turns and never falls back after 
       cfg.models.activeModelId = `${provider.id}:y`
       await writeFile(`${file}.tmp`, JSON.stringify(cfg), { mode: 0o600 })
       await rename(`${file}.tmp`, file)
+      await assert.rejects(turn(), /「x」.*「y」.*未发送模型请求/)
+      assert.equal(seen.length, 1)
+      run.model.model = 'y'
       assert.equal((await turn()).content[0].text, 'y')
       await saveModelSelection(run, { baseUrl: y, modelName: 'denied', apiKey: key })
+      run.model.model = 'denied'
       await assert.rejects(turn(), error => error.message.includes('HTTP 401') && !error.message.includes(key))
       assert.deepEqual(seen, [
         { method: 'POST', path: '/x/v1/chat/completions', model: 'x', authPresent: true, correctCustomBearer: true, status: 200 },

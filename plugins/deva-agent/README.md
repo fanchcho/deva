@@ -60,7 +60,7 @@ Studio 选中 Agent「Deva」并选模型
 
 共享根优先级为 `sharedDevaHome` → `DEVA_HOME` → Studio 进程用户的 `~/.deva`。远程 Studio 的目录不是浏览器所在机器的目录。桌面主进程缓存配置，外部保存后需重载桌面配置；插件页面重新进入或下一轮读取新值。密钥优先使用 Studio 账号级保存值（兼容旧 Profile 凭据），也可按需只读解密同机同 OS 用户的桌面 `secrets.json`；不写回桌面密文，不回传明文。跨机器/账号或平台解密失败会给出诊断，不能保证可直接复用。详见 [模型配置与故障排查](INSTALL-STUDIO-MODEL.md)。
 
-Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。从 0.8.55 起，`scoped` 和 `global` 均需要可用的 Deva 路由；缺失配置或读取授权时明确报错，不回退宿主会话模型。scoped 的 provider/model/apiMode 仍须通过宿主入口校验；实际地址/模型由身份绑定优先、桌面默认其次决定，强度来自 models.activeEffort，模型页保存后下一轮读取。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
+Studio 直连只支持有明确 Base URL 的 OpenAI Chat Completions 模型。公网 HTTPS 可用；本机、内网和 HTTP 必须由管理员在 `modelTrustedBases` 批准确切地址，页面不能自行放行。直连失败直接报错，不替换为会话模型。从 0.8.55 起，`scoped` 和 `global` 均需要可用的 Deva 路由；缺失配置或读取授权时明确报错，不回退宿主会话模型。scoped 的 provider/model/apiMode 仍须通过宿主入口校验；Deva 按身份绑定、桌面默认的顺序解析直连配置，解析出的模型名必须与 scoped 会话选择完全一致才发送请求，强度来自 models.activeEffort，模型页保存后下一轮读取。详见 [契约](docs/CONTRACTS.md#自定义模型-apirpc存储与推理)。
 
 ### 会话模型选择器
 

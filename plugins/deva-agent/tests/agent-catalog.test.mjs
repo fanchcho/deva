@@ -67,10 +67,11 @@ test('unapproved and HTTP failures retain local catalog, and empty failures are 
   assert.match(empty.message, /HTTP 401/)
 })
 
-test('session selection fails explicitly for malformed IDs and does not affect scoped mode', async () => {
+test('session selection rejects malformed global IDs and conflicting scoped model names', async () => {
   const run = setup('https://example.com/v1')
   for (const id of ['bad', 'deva-model:%FF', agentModelId('one:')]) {
     await assert.rejects(readCustomModel({ ...run, mode: 'global', model: { model: id } }), /无效/)
   }
-  assert.equal((await readCustomModel({ ...run, mode: 'scoped', model: { model: 'a-studio-id' } })).modelName, 'local')
+  await assert.rejects(readCustomModel({ ...run, mode: 'scoped', model: { model: 'a-studio-id' } }), /a-studio-id.*local.*未发送模型请求/)
+  assert.equal((await readCustomModel({ ...run, mode: 'scoped', model: { model: 'local' } })).modelName, 'local')
 })

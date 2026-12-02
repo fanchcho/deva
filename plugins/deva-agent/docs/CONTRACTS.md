@@ -31,7 +31,7 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 | `getStatus` | `{ installed: true, version, source: 'plugin' }` | 内置实现，无外部引擎，所以恒为已安装 |
 | `management.settings` | `{ viewId: 'identity' }` | 从宿主 Agent 管理打开身份页；侧栏可切换 MCP、Skill、模型和记忆 |
 | 注册数量 | 1 个：`plugin:deva/deva`（通用，身份可切） | `createAgentDefinition({ identityId })` 仍可造固定身份 Agent，但正常安装只注册通用那一个 |
-| `modes.scoped.protocols` | `chat_completions` / `anthropic_messages` / `codex_responses` | 宿主运行仍为 scoped；宿主校验并注入代理，但 Deva 仅按自身配置直连 Chat Completions，缺配置明确报错 |
+| `modes.scoped.protocols` | `chat_completions` / `anthropic_messages` / `codex_responses` | 宿主运行仍为 scoped；宿主校验并注入代理，Deva 直连前校验 run.model.model 与身份绑定或桌面默认解析出的模型名完全一致，缺配置或模型名冲突时在发送前报错 |
 | `modes.global` | 省略 | 不使用宿主 global 原生引擎模式 |
 | `features` | surfaces `chat`/`group-chat`/`workflow`/`api`，`streaming: true`，`resume: true` | 实现 checkpoint()/resumeState，已完成调用不重放，结果未知的操作不自动重试 |
 
