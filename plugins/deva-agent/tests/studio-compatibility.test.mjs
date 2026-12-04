@@ -32,3 +32,10 @@ test('all missing environment names survive redaction for stdio and HTTP headers
   assert.match(safeMcpError(Object.assign(new Error('private error'), { status: 404 })).message, /HTTP 404/)
   assert.doesNotMatch(safeMcpError(Object.assign(new Error('secret=private'), { status: 403 })).message, /private/)
 })
+
+
+test('direct MCP authentication errors identify the service without leaking response details', () => {
+  const error = new Error('MCP magpie: HTTP 401 token=private')
+  assert.equal(safeMcpError(error, 'MCP 服务').message, 'MCP 服务鉴权或权限不足（HTTP 401）')
+  assert.equal(safeMcpError(error).message, 'Studio MCP 接口鉴权或权限不足（HTTP 401）')
+})

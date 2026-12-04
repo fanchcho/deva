@@ -45,10 +45,17 @@ function setup() {
     if (!/^https?:\/\//.test(config.url)) throw new Error('MCP server url must use http or https.')
     return { type: 'streamable_http', url: config.url, headers: config.headers || {}, enabled: config.enabled !== false }
   }
+  const fixtureArgs = ['-e', `require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+    const q = JSON.parse(line); if (q.id === undefined) return;
+    const result = q.method === 'initialize'
+      ? {protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'fixture',version:'1'}}
+      : {tools:[{name:'fixture_tool',description:'isolated fixture',inputSchema:{type:'object'}}]};
+    console.log(JSON.stringify({jsonrpc:'2.0',id:q.id,result}));
+  })`]
   const studio = {
     servers: [
-      { name: 'files', managed: false, config: { type: 'stdio', command: 'files-mcp', args: [], env: {}, enabled: true } },
-      { name: 'ekko-studio-api', managed: true, config: { type: 'stdio', command: '/app/bin/ekko-studio-mcp.mjs', args: [], env: { HERMES_WEB_UI_MANAGED_MCP: '1' }, enabled: true } },
+      { name: 'files', managed: false, config: { type: 'stdio', command: process.execPath, args: fixtureArgs, env: {}, enabled: true } },
+      { name: 'ekko-studio-api', managed: true, config: { type: 'stdio', command: process.execPath, args: fixtureArgs, env: { HERMES_WEB_UI_MANAGED_MCP: '1' }, enabled: true } },
       { name: 'off', managed: false, config: { type: 'http', url: 'http://127.0.0.1:9/mcp', enabled: false } },
     ],
   }
@@ -319,7 +326,7 @@ test('Studio MCP catalog includes managed defaults and measured tool counts, nev
   assert.deepEqual(view.selected, ['files', 'ekko-studio-api'])
   assert.equal(JSON.stringify(view).includes('fixture-secret'), false)
   assert.deepEqual(requests.map(([path]) => path), [
-    '/api/ekko/mcp/servers', '/api/ekko/mcp/servers/files/test', '/api/ekko/mcp/servers/ekko-studio-api/test',
+    '/api/ekko/mcp/servers',
   ])
 })
 

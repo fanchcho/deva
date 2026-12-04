@@ -618,7 +618,7 @@ export class McpPool {
     } catch (error) {
       try { client?.close() } catch { /* 已经关闭 */ }
       if (this.closed || this.connecting.get(config.name) !== entry) return
-      const message = safeMcpError(error).message
+      const message = safeMcpError(error, 'MCP 服务').message
       this.failures.set(config.name, message)
       this.problems.push(`${config.name}: ${message}`)
       this.log.warn?.(`deva: MCP ${config.name} 连接失败：${message}`)
@@ -634,10 +634,10 @@ export class McpPool {
     if (!client) throw new McpError(`MCP 服务 ${tool.server} 未连接（${this.failures.get(tool.server) || '原因未知'}）`)
     let result
     try { result = await client.request('tools/call', { name: tool.original, arguments: input || {} }, { signal, timeout: CALL_TIMEOUT }) }
-    catch (error) { throw safeMcpError(error) }
+    catch (error) { throw safeMcpError(error, 'MCP 服务') }
     const flat = flattenResult(result)
     // 错误文本原样抛出（调用方记成 tool.failed）；成功结果超长时全文落盘、只回首尾预览。
-    if (flat.isError) throw safeMcpError(new Error(flat.text))
+    if (flat.isError) throw safeMcpError(new Error(flat.text), 'MCP 服务')
     return await spillText(flat.text, MAX_TEXT, { runtimeDir, label: 'mcp' })
   }
 

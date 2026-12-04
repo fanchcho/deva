@@ -26,7 +26,7 @@ export function mergeMcpSecrets(draft, previous = {}) {
   return copy
 }
 /** Keep known actionable categories only; arbitrary host/process errors may contain credentials. */
-export function safeMcpError(error) {
+export function safeMcpError(error, source = 'Studio MCP 接口') {
   if (error?.code === 'RPC_OVERLOADED') return Object.assign(new Error('RPC_OVERLOADED'), { code: 'RPC_OVERLOADED', retryAfterMs: 1000 })
   const raw = String(error?.body?.error?.message || error?.body?.error || error?.message || '')
   const missing = raw.match(/缺少(?:环境变量|请求头变量)：([A-Za-z_][A-Za-z0-9_]*(?:、[A-Za-z_][A-Za-z0-9_]*)*)/)
@@ -34,7 +34,7 @@ export function safeMcpError(error) {
   const status = error?.status || error?.statusCode || raw.match(/(?:HTTP|status)\s*(\d{3})/i)?.[1]
   if (Number(status) === 404) return new Error('Studio MCP 接口或服务不存在（HTTP 404），请检查宿主接口版本和服务名')
   if (Number(status) === 405) return new Error('Studio MCP 接口不支持此方法（HTTP 405），请检查宿主接口版本')
-  if (Number(status) === 401 || Number(status) === 403) return new Error(`Studio MCP 接口权限不足（HTTP ${Number(status)}）`)
+  if (Number(status) === 401 || Number(status) === 403) return new Error(`${source}鉴权或权限不足（HTTP ${Number(status)}）`)
   if (/already exists/i.test(raw)) return new Error('MCP server already exists')
   if (/not found/i.test(raw)) return new Error('MCP server not found')
   if (/Enable the MCP server before testing it/.test(raw)) return new Error('Enable the MCP server before testing it')

@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync, readFileSync, statSync, readdirSync, unlinkSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -100,4 +101,45 @@ test('atomic writer retains the original error when temporary cleanup also fails
     return true
   })
   assert.equal(readFileSync(path, 'utf8'), raw)
+})
+
+
+test('page probes the runtime connection even when Studio reports an empty successful probe', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'merged-auth-'))
+  let status = 401, requests = 0, delegated = 0
+  const server = createServer((req, res) => {
+    requests++
+    if (status === 401) { res.writeHead(401); res.end('private upstream details'); return }
+    let body = ''
+    req.on('data', chunk => { body += chunk })
+    req.on('end', () => {
+      const q = JSON.parse(body)
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ jsonrpc: '2.0', id: q.id, result: q.method === 'initialize'
+        ? { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+        : { tools: [] } }))
+    })
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const config = { type: 'streamable_http', url: `http://127.0.0.1:${server.address().port}`, enabled: true }
+    const run = { identity: { userId: 1 }, config: { sharedDevaUserId: 1, sharedDevaHome: root }, host: {
+      request: async path => {
+        if (path.endsWith('/test')) { delegated++; return { ok: true, tools: [] } }
+        return { ok: true, servers: [{ name: 'fixture', config }] }
+      },
+    } }
+    const page = () => readStudioMcpPage({ ...run, host: mergedMcpHost(run) })
+    const failed = (await page()).servers[0]
+    assert.equal(failed.toolCountUnavailable, true)
+    assert.equal(failed.tools, undefined)
+    assert.equal(failed.toolCount, undefined)
+    assert.ok(requests > 0)
+    assert.equal(delegated, 0)
+    status = 200
+    const empty = (await page()).servers[0]
+    assert.equal(empty.toolCountUnavailable, undefined)
+    assert.equal(empty.toolCount, 0)
+    assert.deepEqual(empty.tools, [])
+  } finally { await new Promise(resolve => server.close(resolve)) }
 })

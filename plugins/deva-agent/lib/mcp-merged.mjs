@@ -109,8 +109,7 @@ export function mergedMcpHost(run, activationUserId) {
     if (path.endsWith('/test')) {
       if (!d.enabled[name]) throw new Error('Enable the MCP server before testing it')
       const config = runtimeMcpConfig(previous)
-      // Only delegate a probe when it is testing the exact effective configuration.
-      if (upstream && Object.entries(upstream.config).every(([k, v]) => k === 'enabled' || JSON.stringify(config[k]) === JSON.stringify(v))) return host.request(upstreamPath, options)
+      // Probe with the Agent client: host probes can collapse connection failures to an empty list.
       const parsed = parseServerConfig({ [name]: { ...config, enabled: true } })
       if (parsed.problems.length) throw new Error(parsed.problems.join('; '))
       const pool = new McpPool({ log: {} })
