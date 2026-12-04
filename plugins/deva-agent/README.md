@@ -26,11 +26,13 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
   - **模型**（`views: model`，icon `settings`）：读写桌面模型与身份绑定、获取供应商模型列表；密钥只回显状态。
   - **记忆**（`views: memory`，icon `book`）：单列表查看可用的全局/角色/项目记忆，同页新增、编辑、删除；与桌面共用文件，见下方共享记忆说明。
 
-## Studio 0.8.34 兼容基线
+## Studio 0.8.36 兼容基线
 
-插件 0.8.56 对齐 Studio 0.8.34 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
+插件 0.8.57 对齐 Studio 0.8.36 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
 Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时，高风险工具执行前会请求宿主审批，
 同一操作可按工具名及完整参数的摘要复用会话授权。权限切换从下一轮生效。
+Global 模式显式声明 `modelSwitching: true`，同一会话下一轮使用 `run.model` 中最新的模型和推理强度。
+SDK 与宿主指南同步自官方 `v0.8.36`（`aa99fd8cabdcc596af9f25f32019714add9a136d`），保留 SDK 1.0.0 版本及 MIT 许可。
 身份、MCP、Skill、模型和记忆五个设置视图通过 `mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主。
 
 升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功

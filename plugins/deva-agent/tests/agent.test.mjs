@@ -400,7 +400,7 @@ test('scoped runs follow the Studio session model on every turn and never read D
   }
 })
 
-test('global mode runs on the configured direct model with the chosen effort and lists it for the host', async () => {
+test('global session switches model and reasoning effort each turn and lists models for Studio', async () => {
   const { dir, cleanup } = await workspace()
   const seen = []
   const upstream = createServer((req, res) => {
@@ -423,6 +423,7 @@ test('global mode runs on the configured direct model with the chosen effort and
     run.config = { sharedDevaUserId: 1, sharedDevaHome: join(dir, '.deva'), modelTrustedBases: [baseUrl] }
     const def = createAgentDefinition({ log: { info() {}, warn() {} }, plugin: { state: run.state, config: run.config } })
     const management = { identity: { userId: 1, profile: 'default', agentId: 'plugin:deva/deva' } }
+    assert.equal(def.features.modelSwitching, true)
     assert.equal((await def.modes.global.listModels(management)).status, 'empty')
     await saveModelSelection(run, { baseUrl, modelName: 'mine', allowNonPublic: true, reasoningEffort: 'medium' })
     const catalog = await def.modes.global.listModels(management)
@@ -437,12 +438,12 @@ test('global mode runs on the configured direct model with the chosen effort and
     try {
       assert.equal((await turn({})).content[0].text, 'global-ok')
       assert.equal((await turn({ model: 'deva-direct', reasoningEffort: 'high' })).content[0].text, 'global-ok')
-      assert.equal((await turn({ model: catalog.models.find(m => m.name === 'remote-only').id })).content[0].text, 'global-ok')
+      assert.equal((await turn({ model: catalog.models.find(m => m.name === 'remote-only').id, reasoningEffort: 'low' })).content[0].text, 'global-ok')
       await assert.rejects(turn({ model: 'deva-direct', reasoningEffort: 'ultra' }), /模型强度 ultra 不受支持/)
       assert.deepEqual(seen, [
         { path: '/v1/chat/completions', model: 'mine', reasoning_effort: 'medium', authPresent: false },
         { path: '/v1/chat/completions', model: 'mine', reasoning_effort: 'high', authPresent: false },
-        { path: '/v1/chat/completions', model: 'remote-only', reasoning_effort: 'medium', authPresent: false },
+        { path: '/v1/chat/completions', model: 'remote-only', reasoning_effort: 'low', authPresent: false },
       ])
     } finally { await session.dispose() }
   } finally {
