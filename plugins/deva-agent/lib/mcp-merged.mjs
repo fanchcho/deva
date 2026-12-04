@@ -115,7 +115,7 @@ export function mergedMcpHost(run, activationUserId) {
       const pool = new McpPool({ log: {} })
       try {
         await pool.connectAll(parsed.servers, run.signal)
-        if (pool.problems.length) throw new Error(pool.problems.join('; '))
+        if (pool.problems.length) throw Object.assign(new Error(pool.problems.join('; ')), { code: 'MCP_SERVICE_ERROR' })
         return { ok: true, tools: pool.definitions().map(t => ({ name: t.original || t.name, description: t.description || '' })) }
       } finally { pool.close() }
     }

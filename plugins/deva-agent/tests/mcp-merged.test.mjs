@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { mergedMcpHost, writeMcpDocument, runtimeMcpConfig } from '../lib/mcp-merged.mjs'
-import { listStudioServers, readStudioMcpPage, saveStudioSelection, setStudioServerEnabled, updateStudioServer, deleteStudioServer } from '../lib/studio-mcp.mjs'
+import { listStudioServers, testStudioServer, readStudioMcpPage, saveStudioSelection, setStudioServerEnabled, updateStudioServer, deleteStudioServer } from '../lib/studio-mcp.mjs'
 const hash = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
 test('merged catalog: bidirectional additions, lossless secretRef, alias, idempotence, CRUD and one request', async () => {
   const root = mkdtempSync(join(tmpdir(), 'merged-'))
@@ -136,6 +136,11 @@ test('page probes the runtime connection even when Studio reports an empty succe
     assert.equal(failed.toolCount, undefined)
     assert.ok(requests > 0)
     assert.equal(delegated, 0)
+    await assert.rejects(testStudioServer(mergedMcpHost(run), { name: 'fixture' }), error => {
+      assert.match(error.message, /MCP 服务鉴权或权限不足（HTTP 401）/)
+      assert.doesNotMatch(error.message, /Studio MCP 接口鉴权|private upstream/)
+      return true
+    })
     status = 200
     const empty = (await page()).servers[0]
     assert.equal(empty.toolCountUnavailable, undefined)
