@@ -63,7 +63,7 @@ unset STUDIO_ADMIN_PASSWORD
 
 ## 5. 更新、回滚与排错
 
-Studio 0.8.36 使用 API v1、同源 `plugin-frame.html`、`studio.plugin.init` 和 `rpc` 桥。
+Studio 0.8.39 使用 API v1、同源 `plugin-frame.html`、`studio.plugin.init` 和 `rpc` 桥。
 Deva 0.8.57 保留本轮 `permissionMode`。单聊要逐次确认高风险操作，请在宿主选择 `ask`。
 
 升级前备份注册表 `plugins/global/state.json` 与该插件记录的 `directory` 全目录。
@@ -98,3 +98,5 @@ node scripts/install-deva-agent.mjs --check --ref "$OLD"
 在仓库根执行 `npm --prefix plugins/deva-agent run package:artifact`。产物固定为 `out/artifacts/studio-plugin-deva.tgz` 和同名 `.sha256`；版本以插件 `package.json` / 包内清单为准。旧分发包会被覆盖，插件根的旧版本 tgz 会被清理。普通 test、harness、dev 不生成分发包。历史 ref 安装器中的 npm pack 属于显式安装时的隔离中间步骤，不是发布入口。
 
 Deva 0.8.57 同步 Studio 0.8.36 官方 SDK，声明 Global 会话支持逐轮切换模型及推理强度；无需迁移插件存储。
+
+Deva 0.8.60 同步 Studio 0.8.39 官方 SDK 与宿主指南。新增的页面脚本与发送前钩子为宿主可选能力，本插件继续使用现有 Agent 和设置页接口，无需迁移插件存储。

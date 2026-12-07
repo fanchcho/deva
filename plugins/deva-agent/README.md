@@ -26,13 +26,13 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
   - **模型**（`views: model`，icon `settings`）：读写桌面模型与身份绑定、获取供应商模型列表；密钥只回显状态。
   - **记忆**（`views: memory`，icon `book`）：单列表查看可用的全局/角色/项目记忆，同页新增、编辑、删除；与桌面共用文件，见下方共享记忆说明。
 
-## Studio 0.8.36 兼容基线
+## Studio 0.8.39 兼容基线
 
-插件 0.8.57 对齐 Studio 0.8.36 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
+插件 0.8.60 对齐 Studio 0.8.39 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
 Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时，高风险工具执行前会请求宿主审批，
 同一操作可按工具名及完整参数的摘要复用会话授权。权限切换从下一轮生效。
 Global 模式显式声明 `modelSwitching: true`，同一会话下一轮使用 `run.model` 中最新的模型和推理强度。
-SDK 与宿主指南同步自官方 `v0.8.36`（`aa99fd8cabdcc596af9f25f32019714add9a136d`），保留 SDK 1.0.0 版本及 MIT 许可。
+SDK 与宿主指南同步自官方 `v0.8.39`（`f37a6d94e2117654db02b982efdc086d09866188`），保留 SDK 1.0.0 版本及 MIT 许可。
 身份、MCP、Skill、模型和记忆五个设置视图通过 `mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主。
 
 升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功
@@ -246,7 +246,7 @@ npm test
 ### SDK 与发布内容
 
 本插件以 Studio SDK v1 的 Agent 运行时为接入点。官方开发手册：
-https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e6dd36944/docs/plugins.md 。
+https://github.com/EKKOLearnAI/ekko-studio/blob/f37a6d94e2117654db02b982efdc086d09866188/docs/plugins.md 。
 
 `package.json.files` 列出发布所需入口、运行模块、身份、契约、SDK（含许可/署名）、文档与测试；
 本地证据、审计报告、临时缓存和基线副本不进入 npm 包。安装使用已构建的 `.mjs`，不依赖宿主执行安装脚本。

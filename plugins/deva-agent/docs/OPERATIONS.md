@@ -1,6 +1,6 @@
 # Ekko 0.8.30 运行、恢复与发布
 
-基准：[官方固定手册](https://github.com/EKKOLearnAI/ekko-studio/blob/61cda7e6c1d0b7b17f6394a8c4f3822e6dd36944/docs/plugins.md)。插件 API/Agent API 为 v1，SDK 公共类型和六份指南来自该提交（SDK 包版本仍为 1.0.0）。Node 要求 >=20。
+基准：[官方固定手册](https://github.com/EKKOLearnAI/ekko-studio/blob/f37a6d94e2117654db02b982efdc086d09866188/docs/plugins.md)。插件 API/Agent API 为 v1，SDK 公共类型和六份指南来自该提交（SDK 包版本仍为 1.0.0）。Node 要求 >=20。
 
 ## 附件配置与拒绝原因
 
