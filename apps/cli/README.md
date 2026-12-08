@@ -293,3 +293,18 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/py
 异常恢复：先完全退出桌面（含托盘）及所有使用该数据目录的 CLI，检查 owner.json 中的主机和进程信息，确认没有仍运行的写入者并备份数据。确认后仅删除锁目录中的 owner.json，再删除空的 `.deva-writer-lock` 目录；若其中还有其他文件，先检查其来源，不递归清空。PID 可能复用，不能只据一个 PID 或时间戳判断可删除。恢复锁只恢复访问，不代表被中断的任务已经完成；任务运行意图和会话同步意图仍按原规则恢复。
 
 这是直接文件写入时的轮流写入协议；`--desktop-live` 使用桌面进程代写并刷新缓存，可与桌面同时运行。双方在同一基线上产生新历史仍报冲突，不自动重排工具副作用。保护要求桌面与 CLI 都使用此分支版本；旧版桌面、外部脚本和用户手动修改不会遵守它。跨运行时进程互斥已在 Linux 本地文件系统验证，Windows/macOS 和网络文件系统尚未实机验证。凭据格式与后台协作已有实现，完整平台验证与其余桌面差异仍按上文边界推进。
+
+## Studio Model API 实测
+
+使用 `scripts/studio_api_smoke.py` 单独执行真实模型测试，不随普通 unittest 运行。每种协议最多发起四次模型请求（普通文本、流式文本、工具调用和结果回传），会使用模型额度。仅发送固定探针文本，不读取项目文件，不执行模型返回的任意工具。
+
+通过环境变量设置 `STUDIO_MODEL_BASE_URL`（Studio 地址加 `/api/ekko-studio/models/v1`）、`STUDIO_MODEL_ID`（模型列表返回的完整 provider/model ID）、`STUDIO_MODEL_API_KEY`（在当前终端安全设置，勿写入仓库）。然后运行：
+
+```bash
+python3 apps/cli/scripts/studio_api_smoke.py --adapter responses
+# 也可指定 openai、anthropic，或 all 验证三种协议
+```
+
+脚本复用 CLI Provider、流式解析和工具历史转换；Anthropic 自动去掉 Base URL 最后的 `/v1`，避免重复路径。缺少配置返回退出码 2，任何探针失败返回 1，全部通过返回 0；只输出检查状态及异常类型，不输出密钥或服务器错误正文。模型未按要求调用探针工具时判失败，不把纯文本回复视为工具支持。
+
+Studio MCP 连接器的已登录授权与 Python 直连 Model API Key 是两条认证路径：连接器测试通过不能替代本脚本的直连验证。已有 CLI 连接 Studio 时，Chat Completions/Responses 使用上述完整 Base URL；Anthropic 的 CLI `--base-url` 使用去掉末尾 `/v1` 的路径。
