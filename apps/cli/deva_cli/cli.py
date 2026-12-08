@@ -41,6 +41,7 @@ def parser():
     result.add_argument("--persona", help="desktop persona ID, bound to this CLI session")
     result.add_argument("--list-personas", action="store_true")
     result.add_argument("--mcp", action="store_true", help="connect enabled desktop MCP servers allowed for the current persona")
+    result.add_argument("--browser", action="store_true", help="enable the optional headless Chromium browser tool")
     result.add_argument("--desktop-write-offline", action="store_true",
                         help="enable approved memory writes; asserts desktop and other non-CLI writers are stopped")
     result.add_argument("--list-desktop-sessions", action="store_true")
@@ -97,6 +98,7 @@ def main(argv=None, unattended=False):
         # Scheduled authorization selects the model; ambient interactive overrides must not change it.
         args.model, args.base_url = None, None
     mcp = None
+    browser = None
     output = TerminalOutput()
     try:
         if args.list_sessions:
@@ -181,6 +183,10 @@ def main(argv=None, unattended=False):
         extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline and not unattended) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         tools.session = session
+        if args.browser:
+            from .browser import Browser
+            browser = Browser(session, tools.approve)
+            tools.browser = browser
         tools.subagents = Subagents(session, provider, tools, args.max_steps)
         if args.mcp:
             mcp = McpClient(configured_servers(desktop, persona), session.workspace, tools.approve,
@@ -219,6 +225,10 @@ def main(argv=None, unattended=False):
         return 1
     finally:
         output.finish()
-        if mcp:
-            mcp.close()
+        try:
+            if browser:
+                browser.close()
+        finally:
+            if mcp:
+                mcp.close()
     return 0

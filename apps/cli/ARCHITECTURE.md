@@ -44,6 +44,7 @@ flowchart TD
 | `desktop.py` | 模型配置、会话列表、受限导入、压缩视图 | `model-resolve.ts`、`model-view.ts` |
 | `extensions.py` | 按角色筛选自定义技能、全局/角色/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
 | `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
+| `browser.py` | 可选 Chromium 生命周期、元素引用、交互、标签和截图 | `browser/` 核心操作子集；配置独立 |
 | `schedule.py` / `tasks.py` | cron/时区、离线到期任务执行、运行日志和任务会话回写 | `schedule.ts`、`scheduler.ts`、`tasks.ts` 的执行子集 |
 | `attachments.py` | 工作区附件、桌面媒体引用校验和三协议内容映射 | `attachments.ts`、`media-store.ts` 的用户附件子集 |
 | `checkpoints.py` | 文件写入前日志、冲突检查、可重试的文件回滚 | `checkpoints.ts` 的文件恢复子集 |
@@ -158,7 +159,7 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、Windows/网络文件系统锁和桌面/CLI 双向打开仍需要专项验证。
 
-剩余迁移包括：桌面共同锁及完整双向存储、系统凭据解密、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、子智能体后台并行与成员、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、浏览器和定时任务。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
+剩余迁移包括：桌面共同锁及完整双向存储、系统凭据解密、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、子智能体后台并行与成员、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、桌面浏览器登录态与人工接管，以及定时任务管理/决策/通知。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
 
 ## 10. MCP 生命周期
 
@@ -207,3 +208,11 @@ schedule.py 按桌面五段 cron 语法、dom/dow OR 规则、UTC 分钟扫描�
 tasks.run_due 在 tasks.json 上持有进程锁，检查 active 和到期时间，先持久写 _cliRun 意图，再执行一次；进程中断后拒绝重放不确定任务。每次写入前比较磁盘快照，保存未知字段、最近 50 条 runs、错误次数和下一触发时间。已启用决策门或 ownerSessionId 的任务不执行，直到相应桌面机制迁移。
 
 run_task_cli 复用正常 CLI 模型与工具循环，沿用任务授权，禁用无人值守记忆写入；绑定 task sessionId 的独立 CLI 会话，前后通过离线同步检查和回写桌面源。任务会话缺失时先创建桌面空记录。该入口单次扫描，可接外部定时器；未安装常驻服务，不迁移桌面通知、创建编辑和主角色交接。test_tasks.py 验证真实桌面日程对照、追赶去重、错误暂停、一次性完成、未完成运行保护、锁互斥和 CLI 回写闭环。
+
+## 16. 独立浏览器运行时
+
+Browser 对象绑定主 CLI 会话，首次已批准调用才加载 Playwright、取得配置锁并启动 persistent headless Chromium。Python Agent 仍独立运行；浏览器可选依赖附带驱动，不通过 Electron 执行桌面业务。每个会话使用自己的 profile，因此 cookies/localStorage 在 CLI 恢复后持续存在，但与桌面分区不互通。
+
+snapshot 提取正文及可见交互元素，编号绑定真实 ElementHandle；每次快照清空映射并递增编号，拒绝旧引用。click/fill/select_option/keyboard 走浏览器真实事件。弹出页加入标签表；页内 JS evaluate 结果与新快照一起返回。截图写入会话浏览器目录并返回路径，尚无自动图片回灌。对话框自动 dismiss，下载默认关闭；show/handoff/dialog 交互尚不支持。
+
+浏览器关闭顺序是 context、Playwright 驱动和配置锁。test_browser.py 使用真实本地 HTTP 页面和 Chromium 验证页面结构、输入点击、选择框、弹出标签、截图、引用失效、持久 localStorage、并发拒绝和关闭。需显式 DEVA_TEST_BROWSER=1；未装浏览器时基础套件不把这部分视为通过。

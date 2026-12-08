@@ -46,9 +46,11 @@ class Tools:
         self.subagents = None
         self.session = None
         self.checkpoint_owner = None
+        self.browser = None
 
     def specs(self):
-        return SPECS + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
+        from .browser import SPEC as BROWSER_SPEC
+        return SPECS + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
@@ -71,6 +73,8 @@ class Tools:
 
     def execute(self, name, arguments, call_id=None):
         try:
+            if self.browser and name == "browser":
+                return self.browser.execute(arguments)
             if self.subagents and name in ("run_subagent", "send_to_subagent"):
                 return self.subagents.execute(name, arguments, call_id)
             if self.mcp and name in self.mcp.routes:
@@ -89,7 +93,7 @@ class Tools:
                 return "Denied by user; do not retry without new authorization."
             result = self.dispatch(name, args, call_id)
             return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
-        except (ValueError, OSError, TypeError, RuntimeError) as exc:
+        except (ValueError, OSError, TypeError, RuntimeError, KeyError) as exc:
             return "Tool error: " + str(exc)
 
     def dispatch(self, name, args, call_id=None):

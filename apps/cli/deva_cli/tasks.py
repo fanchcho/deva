@@ -154,6 +154,8 @@ def run_task_cli(task, desktop, args):
         argv += ["--desktop-model", model["provider_id"] + ":" + model["model"]]
     if args.mcp:
         argv += ["--mcp"]
+    if args.browser:
+        argv += ["--browser"]
     if args.context_budget:
         argv += ["--context-budget", str(args.context_budget)]
     argv += ["--", task["prompt"]]

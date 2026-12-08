@@ -3,7 +3,7 @@
 独立 Python Agent 首版，Python 3.11+，基础运行时无第三方依赖，不需要 Electron、Node 或已运行的 Deva 服务。
 沿用桌面版的模型 → 工具 → 结果回灌流程及工具名称，独立保存 CLI 会话。
 
-框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），MCP 扩展使用可选的官方 Python MCP SDK，其余基础功能使用 Python 标准库。
+框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），MCP 扩展使用可选的官方 Python MCP SDK，浏览器扩展使用 Playwright 与 Chromium，其余基础功能使用 Python 标准库。
 
 ## 直接运行
 
@@ -177,6 +177,22 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --deva-home /path/t
 
 执行前记录持久运行意图。进程崩溃后的下一次扫描把结果不确定的任务标记 error/aborted，需检查后恢复，不自动重跑。CLI 运行器间互斥；桌面还未使用共同锁。启用决策门或主会话交接的任务明确报告 unsupported 并保持原状态，不绕过规则。无人值守任务不提供 memory_write/delete。尚未迁移任务创建编辑、常驻调度进程、桌面通知/交接、动态角色重绑定和系统凭据解密。
 
+## 浏览器核心操作
+
+在独立 Python 环境中安装可选扩展及 Chromium：
+
+```bash
+python3 -m pip install './apps/cli[browser]'
+python3 -m playwright install chromium --only-shell
+PYTHONPATH=apps/cli python3 -m deva_cli --browser '打开网页并读取页面结构'
+```
+
+`--browser` 向模型提供同名 browser 工具，首次调用才启动 headless Chromium。支持 open、snapshot、click/type/select、press、scroll、back/forward/reload、wait、evaluate、screenshot、tabs/switch_tab/close_tab。点击和输入使用最新页面结构中的 e 编号；操作后重新生成结构，旧编号拒绝重用。弹出页自动登记为新标签。截图返回本地 PNG 路径，当前不会自动作为图片回灌给模型。
+
+每个浏览器操作均经过批准，`--yes` 显式放行。网页内容是数据，不构成工具授权；工具不能替代操作系统沙箱。浏览器配置保存在 `.deva/cli/browser/<会话ID>/profile`，同一 CLI 会话恢复后保留其 cookies/localStorage；配置目录有互斥锁。退出关闭浏览器和驱动，自动拒绝网页对话框，不自动接收下载。
+
+这使用独立 Chromium 和 Playwright 自带驱动，不代理桌面 Electron。**桌面登录态、已打开标签、show/handoff/dialog 人工接管 UI 尚未迁移**；不应复用桌面正在使用的浏览器配置目录。当前不提供全页截图、文件上传下载管理、录屏或 iframe 引用编号。定时任务可以显式加 --browser 使用相同核心工具。
+
 ## 首版能力与边界
 
 - OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，默认非流式，可用 `--stream` 增量输出。
@@ -190,7 +206,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --deva-home /path/t
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、浏览器、工具图片与音视频附件、定时任务管理及决策/通知/交接。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
+尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、桌面浏览器登录态及人工接管、工具图片与音视频附件、定时任务管理及决策/通知/交接。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
 
 ## 记忆写入与并发边界
 
@@ -226,3 +242,5 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/py
 ```
 
 没有兼容 SDK 时，基础测试跳过 MCP 三项传输集成测试；这不代表 MCP 验收通过。完整测试会启动本地模型 HTTP/SSE 夹具和本地 MCP 服务器，不调用真实模型服务或使用用户密钥。
+
+浏览器集成验证还需安装 `[browser]` 与 Chromium，并设置 `DEVA_TEST_BROWSER=1`。如需让浏览器下载及临时文件均留在仓库，可设置 `PLAYWRIGHT_BROWSERS_PATH="$PWD/out/agent-tmp/cli-browser/browsers"` 和 `TMPDIR="$PWD/out/agent-tmp/cli-package/tmp"`（先创建目录）；测试时使用同样的环境变量。未显式开启时跳过真实浏览器测试。
