@@ -1,9 +1,10 @@
 """Workspace-local, atomically saved sessions."""
 import json
-import os
+from contextlib import contextmanager
 from pathlib import Path
 import re
 from uuid import uuid4
+from .storage import atomic_json, file_lock, read_bytes
 
 
 class Session:
@@ -20,8 +21,12 @@ class Session:
         self.messages = []
         self.desktop_origin = None
         self.persona = None
+        self._locked = False
+        self._revision = read_bytes(self.path)
         if session_id:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if self._revision is None:
+                raise FileNotFoundError(self.path)
+            data = json.loads(self._revision)
             if data.get("version") != 1 or data.get("workspace") != str(self.workspace):
                 raise ValueError("incompatible session or workspace")
             self.messages = data["messages"]
@@ -44,18 +49,28 @@ class Session:
             self.messages.append({"role": "tool", "tool_call_id": call_id,
                                   "content": "Interrupted; execution outcome unknown. Inspect state before retrying."})
 
+    def assert_current(self):
+        if read_bytes(self.path) != self._revision:
+            raise RuntimeError("session changed on disk; resume again before continuing")
+
+    @contextmanager
+    def turn_lock(self):
+        if self._locked:
+            raise RuntimeError("session already has an active turn")
+        with file_lock(self.path):
+            self.assert_current()
+            self._locked = True
+            try:
+                yield
+            finally:
+                self._locked = False
+
     def save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix("." + uuid4().hex + ".tmp")
-        try:
-            with temporary.open("x", encoding="utf-8") as handle:
-                os.chmod(temporary, 0o600)
-                json.dump({"version": 1, "workspace": str(self.workspace),
-                           "messages": self.messages, "desktop_origin": self.desktop_origin,
-                           "persona": self.persona},
-                          handle, ensure_ascii=False, indent=2)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, self.path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        if not self._locked:
+            with self.turn_lock():
+                self.save()
+            return
+        self.assert_current()
+        self._revision = atomic_json(self.path, {
+            "version": 1, "workspace": str(self.workspace), "messages": self.messages,
+            "desktop_origin": self.desktop_origin, "persona": self.persona})

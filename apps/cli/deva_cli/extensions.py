@@ -60,9 +60,10 @@ def scalar(data, key):
 
 
 class Extensions:
-    def __init__(self, desktop, workspace, persona=None):
+    def __init__(self, desktop, workspace, persona=None, allow_memory_write=False):
         self.desktop, self.workspace = desktop, workspace
         self.persona = persona
+        self.allow_memory_write = allow_memory_write
         self.read_roots = set()
 
     def skills(self):

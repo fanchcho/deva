@@ -4,6 +4,11 @@ import subprocess
 
 
 def run_turn(session, provider, tools, prompt, emit, max_steps=20):
+    with session.turn_lock():
+        return run_locked_turn(session, provider, tools, prompt, emit, max_steps)
+
+
+def run_locked_turn(session, provider, tools, prompt, emit, max_steps):
     session.messages.append({"role": "user", "content": prompt})
     system = {"role": "system", "content": (
         "You are Deva, a coding assistant. Use tools to inspect before editing. "

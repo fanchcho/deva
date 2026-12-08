@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 from .search import search
+from .memory_write import mutate_memory
 
 
 DEFINITIONS = {
@@ -30,6 +31,10 @@ EXTRA = {
               {"name": {"type": "string"}}, ["name"]),
     "memory_read": ("Read global/current-role/project memory index, or full entries by IDs.",
                     {"ids": {"type": "array", "items": {"type": "string"}}}, []),
+    "memory_write": ("Create or update desktop memory. Requires approval. Never store secrets.",
+                     {k: {"type": "string"} for k in ("id", "scope", "type", "title", "body")}, []),
+    "memory_delete": ("Delete a desktop memory entry by ID. Requires approval.",
+                      {"id": {"type": "string"}}, ["id"]),
 }
 
 
@@ -43,7 +48,14 @@ class Tools:
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
-                       if name in ("glob", "grep") or self.extensions]
+                       if self.extra_enabled(name)]
+
+    def extra_enabled(self, name):
+        if name in ("glob", "grep"):
+            return True
+        if name in ("memory_write", "memory_delete"):
+            return bool(self.extensions and self.extensions.allow_memory_write)
+        return bool(self.extensions)
 
     def path(self, value, read=False):
         path = (self.workspace / value).resolve()
@@ -94,6 +106,8 @@ class Tools:
         return "Saved " + str(path.relative_to(self.workspace))
 
     def execute_extra(self, name, arguments):
+        if not self.extra_enabled(name):
+            raise ValueError("tool not enabled: " + name)
         args = json.loads(arguments)
         _, properties, required = EXTRA[name]
         if not isinstance(args, dict) or set(args) - set(properties) or not set(required) <= set(args):
@@ -110,6 +124,10 @@ class Tools:
             raise ValueError("desktop extensions require --deva-home")
         if name == "skill":
             return self.extensions.load_skill(args["name"])
+        if name in ("memory_write", "memory_delete"):
+            if not self.approve(name, args):
+                return "Denied by user; memory unchanged."
+            return json.dumps(mutate_memory(self.extensions, args, delete=name == "memory_delete"), ensure_ascii=False)
         return self.extensions.memory_read(args.get("ids"))
 
     def command(self, command):
