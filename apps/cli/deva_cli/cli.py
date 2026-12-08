@@ -13,6 +13,7 @@ from .provider import Provider
 from .personas import bind_persona, list_personas, selected_desktop_model
 from .session import Session
 from .tools import Tools
+from .mcp_client import McpClient, configured_servers
 
 
 def positive(value):
@@ -35,6 +36,7 @@ def parser():
     result.add_argument("--desktop-model", help="desktop providerId:modelId; default is activeModelId")
     result.add_argument("--persona", help="desktop persona ID, bound to this CLI session")
     result.add_argument("--list-personas", action="store_true")
+    result.add_argument("--mcp", action="store_true", help="connect enabled desktop MCP servers allowed for the current persona")
     result.add_argument("--desktop-write-offline", action="store_true",
                         help="enable approved memory writes; asserts desktop and other non-CLI writers are stopped")
     result.add_argument("--list-desktop-sessions", action="store_true")
@@ -63,6 +65,7 @@ def approval(name, args, auto=False):
 def main(argv=None):
     arguments = parser()
     args = arguments.parse_args(argv)
+    mcp = None
     try:
         if args.list_sessions:
             root = args.workspace.resolve(strict=True)
@@ -76,7 +79,7 @@ def main(argv=None):
             arguments.error("--import-desktop-session and --resume are mutually exclusive")
         desktop = Desktop(args.deva_home) if args.deva_home else None
         if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model
-                or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session) and not desktop:
+                or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session or args.mcp) and not desktop:
             arguments.error("desktop operations require --deva-home or DEVA_HOME")
         if args.list_personas:
             for record in list_personas(desktop):
@@ -120,6 +123,10 @@ def main(argv=None):
                                  f"temporarily set {key_name} explicitly")
         extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
+        if args.mcp:
+            mcp = McpClient(configured_servers(desktop, persona), session.workspace, tools.approve,
+                            reserved=[s["function"]["name"] for s in tools.specs()])
+            tools.mcp = mcp.start()
         print(f"Session: {session.id}", file=sys.stderr)
         if args.prompt is not None or not sys.stdin.isatty():
             prompt = args.prompt if args.prompt is not None else sys.stdin.read()
@@ -149,4 +156,7 @@ def main(argv=None):
     except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if mcp:
+            mcp.close()
     return 0

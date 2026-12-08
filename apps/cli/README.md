@@ -1,9 +1,9 @@
 # Deva Python CLI
 
-独立 Python Agent 首版，Python 3.11+，运行时无第三方依赖，不需要 Electron、Node 或已运行的 Deva 服务。
+独立 Python Agent 首版，Python 3.11+，基础运行时无第三方依赖，不需要 Electron、Node 或已运行的 Deva 服务。
 沿用桌面版的模型 → 工具 → 结果回灌流程及工具名称，独立保存 CLI 会话。
 
-框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），其余当前功能使用 Python 标准库。
+框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），MCP 扩展使用可选的官方 Python MCP SDK，其余基础功能使用 Python 标准库。
 
 ## 直接运行
 
@@ -67,6 +67,21 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 桌面 `secrets.json` 使用 Electron/操作系统凭据加密，当前 Python 未实现对应的解密适配器；有已加密密钥时明确报错，暂时可显式设置 `OPENAI_API_KEY`（OpenAI/Responses）或 `ANTHROPIC_API_KEY`（Anthropic）。不会将密文作为明文密钥发送，不会自动修改原密钥库。
 
+## MCP 工具
+
+安装可选依赖并显式开启桌面已启用的 MCP 服务：
+
+```bash
+python3 -m pip install './apps/cli[mcp]'
+PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --mcp '使用已配置的工具检查项目'
+```
+
+读取桌面 `mcp.json.mcpServers`，遵循 `config.mcp.enabled` 和当前角色的 `config.mcp.roles`。支持 stdio、SSE、Streamable HTTP；stdio 以 CLI workspace 为 cwd，读取配置的 args/env，网络传输读取 url/headers。工具按桌面规则命名为 `server__tool`，支持分页发现、长名称截断和冲突后缀。
+
+MCP 调用每次均需批准，`--yes` 可显式放行；参数先按服务公布的 JSON Schema 校验。连接和调用默认超时 30 秒，超时不自动重试，因为远端副作用可能已经发生。进程退出时关闭连接、HTTP 会话及托管的 stdio 子进程。服务启动失败会终止本次启动，不会静默少加载工具。
+
+当前支持文本、结构化结果及资源文本；图片、音频和二进制资源仅返回带 `unsupportedByCli` 标记的元数据。没有迁移 OAuth、自动重连、配置编辑或加密 `secretRef` 解密；启用的配置含 secretRef 时明确拒绝启动。MCP 服务拥有自身的系统权限，CLI 的工作区路径检查不约束远端工具。
+
 ## 模型协议
 
 三种适配器均支持非流式文本与函数工具调用，可从桌面模型配置读取，也可独立指定：
@@ -113,7 +128,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、流式输出、模型专属思考参数、MCP、完整技能管理、角色管理及记忆自动归纳、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
+尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、流式输出、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
 
 ## 记忆写入与并发边界
 

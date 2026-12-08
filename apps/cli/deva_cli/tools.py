@@ -42,9 +42,10 @@ class Tools:
     def __init__(self, workspace, approve, command_timeout=60, extensions=None):
         self.workspace, self.approve, self.command_timeout = workspace, approve, command_timeout
         self.extensions = extensions
+        self.mcp = None
 
     def specs(self):
-        return SPECS + [{"type": "function", "function": {"name": name, "description": desc,
+        return (self.mcp.specs if self.mcp else []) + SPECS + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
@@ -67,6 +68,8 @@ class Tools:
 
     def execute(self, name, arguments):
         try:
+            if self.mcp and name in self.mcp.routes:
+                return self.mcp.call(name, arguments)
             if name in EXTRA:
                 result = self.execute_extra(name, arguments)
                 return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
@@ -81,7 +84,7 @@ class Tools:
                 return "Denied by user; do not retry without new authorization."
             result = self.dispatch(name, args)
             return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
-        except (ValueError, OSError, TypeError) as exc:
+        except (ValueError, OSError, TypeError, RuntimeError) as exc:
             return "Tool error: " + str(exc)
 
     def dispatch(self, name, args):

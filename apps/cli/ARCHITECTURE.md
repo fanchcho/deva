@@ -21,6 +21,8 @@ flowchart TD
     Agent --> Provider[provider.py HTTP 与响应校验]
     Provider --> Protocols[protocols.py 三种协议映射]
     Agent --> Tools[tools.py 工具目录与执行]
+    CLI --> MCP[mcp_client.py MCP 生命周期]
+    Tools --> MCP
     Tools --> Search[search.py ripgrep 检索]
     Tools --> Extensions
     Agent --> Session
@@ -40,6 +42,7 @@ flowchart TD
 | `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
 | `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | 存储并发基础，桌面尚未共用锁协议 |
 | `memory_write.py` | 桌面 v2 记忆写入、更新、删除及配额校验 | `memory.ts`，不含自动归纳 |
+| `mcp_client.py` | 桌面 MCP 配置过滤、SDK 连接、工具发现和调用 | `mcp-config.ts`、`mcp.ts` 的传输子集 |
 | `desktop_sync.py` | 导入来源增量写回、索引更新、冲突检查与中断恢复 | `chat-store.ts` 格式的离线适配 |
 
 ## 3. 一次任务如何执行
@@ -148,3 +151,11 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、Windows/网络文件系统锁和桌面/CLI 双向打开仍需要专项验证。
 
 剩余迁移按依赖推进：桌面会话双向存储及共同锁 → 记忆自动归纳与角色管理 → MCP/工具发现 → 子智能体与成员 → 流式与上下文治理 → 检查点和回滚 → 浏览器、附件、定时任务与终端交互替代。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
+
+## 10. MCP 生命周期
+
+基础 CLI 不导入第三方库；仅在传入 `--mcp` 且存在可用服务器时加载可选 `mcp` 依赖。连接由专用线程中的单个 asyncio 主任务持有，AsyncExitStack 以逆序释放客户端会话和传输；同步 Agent 通过队列和 Future 请求调用。SDK 的异步上下文进入/退出保持在同一任务，避免跨任务取消域破坏清理。
+
+启动顺序是配置启用/角色筛选、检查无法解密的引用、初始化连接、分页发现工具、加入工具表。MCP 与内置工具统一经过 Tools 分派，调用前校验 JSON Schema 并走主会话批准回调。结果保留 MCP 的 isError、文本和 structuredContent，二进制内容明确标记尚不支持。连接/调用超时不会自动重放。仅支持当前进程生命周期，不提供桌面后台重连和 OAuth 管理。
+
+`test_mcp.py` 使用官方 SDK 启动真实本地 stdio、SSE、Streamable HTTP 服务器，验证发现、结果、参数、拒绝、超时、错误和清理。基础无扩展环境会跳过传输测试；完整验证需安装 `[mcp]`。Python 3.14 下当前 SDK 的测试服务会发出 Pydantic 前向引用警告，不影响已验证的协议行为。
