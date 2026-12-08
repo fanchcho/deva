@@ -46,10 +46,14 @@ class Desktop:
             if not any(m.get("id") == mid for m in provider.get("models", [])):
                 break
             adapter = provider.get("adapter", "anthropic")
-            if adapter != "openai":
+            if adapter not in ("openai", "anthropic", "responses"):
                 raise ValueError(f"desktop adapter {adapter!r} is not yet supported by Python CLI")
+            definition = next(m for m in provider["models"] if m.get("id") == mid)
+            maximum = definition.get("maxOutput")
+            if not isinstance(maximum, int) or isinstance(maximum, bool) or not 256 <= maximum <= 2_000_000:
+                maximum = None
             return {"model": mid, "base_url": provider["apiHost"], "provider_id": pid,
-                    "headers": headers(provider.get("headers"))}
+                    "adapter": adapter, "max_output": maximum, "headers": headers(provider.get("headers"))}
         raise ValueError("desktop model reference not found: " + reference)
 
     def chat(self, ident):

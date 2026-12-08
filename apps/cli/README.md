@@ -27,11 +27,26 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --list-de
 PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspace /original/workspace --import-desktop-session 会话ID '继续'
 ```
 
-配置适配目前支持 `config.json` 的 `models.activeModelId`、服务商 `apiHost`、模型引用和自定义请求头。显式 `--model` / `DEVA_MODEL` 使用原有独立模式；覆盖地址时也必须显式指定模型，避免把桌面服务商的请求头发到另一个地址。
+配置适配目前支持 `config.json` 的 `models.activeModelId`、服务商 `apiHost`、`adapter`、模型 `maxOutput`、模型引用和自定义请求头。显式 `--model` / `DEVA_MODEL` 使用原有独立模式；覆盖地址时也必须显式指定模型，避免把桌面服务商的请求头发到另一个地址。
 
 桌面会话导入目前仅支持文本及无图片、无签名的工具历史，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。带角色/成员的会话、多媒体或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，继续传入相同 `--deva-home` 可沿用其模型引用。
 
-桌面 `secrets.json` 使用 Electron/操作系统凭据加密，当前 Python 未实现对应的解密适配器；有已加密密钥时明确报错，暂时可显式设置 `OPENAI_API_KEY`。不会将密文作为明文密钥发送，不会自动修改原密钥库。当前仅支持 OpenAI 适配器，其他桌面协议会明确报错。
+桌面 `secrets.json` 使用 Electron/操作系统凭据加密，当前 Python 未实现对应的解密适配器；有已加密密钥时明确报错，暂时可显式设置 `OPENAI_API_KEY`（OpenAI/Responses）或 `ANTHROPIC_API_KEY`（Anthropic）。不会将密文作为明文密钥发送，不会自动修改原密钥库。
+
+## 模型协议
+
+三种适配器均支持非流式文本与函数工具调用，可从桌面模型配置读取，也可独立指定：
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --adapter anthropic --model 你的模型 --base-url https://api.anthropic.com '检查项目'
+PYTHONPATH=apps/cli python3 -m deva_cli --adapter responses --model 你的模型 --base-url https://api.openai.com/v1 '检查项目'
+```
+
+端点规则与桌面一致：OpenAI 追加 `/chat/completions`，Responses 追加 `/responses`，Anthropic 追加 `/v1/messages`（Anthropic 根地址不要重复附加 `/v1`）。`--max-output` 覆盖桌面模型的 `maxOutput`；Anthropic 未设置时默认 8192，其他协议未设置时由服务端决定。
+
+Responses 使用 `store:false`，会话保存原始输出项供后续请求回传，包括推理项；Anthropic 保存返回的思考/签名块并在同协议后续请求中回传。CLI 内部 `_native` 字段不会发送给 Chat Completions。当前不主动开启扩展思考，也未迁移桌面的模型专属思考参数、自动重试或流式输出。跨模型/跨协议切换时仅迁移通用文本与函数调用历史，原协议的思考状态不保证可用，建议使用新会话。
+
+截断、未完成、未知输出类型和重复工具 ID 会报错，避免执行不完整的工具调用。使用本地 HTTP 夹具验证协议结构与恢复，真实服务商兼容性仍需联调。
 
 ```bash
 # 单次任务；默认写入和执行命令需确认
@@ -53,7 +68,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 
 ## 首版能力与边界
 
-- OpenAI 兼容 Chat Completions，支持多次工具调用，当前使用非流式响应。
+- OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，当前使用非流式响应。
 - `read_file`、`list_dir`、`write_file`、`edit_file`、`run_command`；工具返回文本最多 24,000 字符。
 - 文件工具拒绝越出 workspace 的路径（包括符号链接）。Shell 命令以 workspace 为工作目录，**不是沙箱**；批准后可访问进程拥有权限的资源。命令输出当前在内存中收集，避免运行无限输出的命令。
 - 默认逐次确认写入和命令；非交互输入默认拒绝这些操作，`--yes` 显式授权。
@@ -63,7 +78,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容、系统凭据解密、Anthropic/Responses 原生协议、流式输出、MCP、Skills、记忆管理、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
+尚未迁移：完整桌面数据双向兼容、系统凭据解密、流式输出、模型专属思考参数、MCP、Skills、记忆管理、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
 
 ## 验证
 

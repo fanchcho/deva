@@ -1,22 +1,32 @@
-"""OpenAI-compatible Chat Completions transport, without SDK dependencies."""
+"""HTTP transport and common response validation for three model protocols."""
 import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+from .protocols import request_body, response_message
 
 
 class Provider:
-    def __init__(self, base_url, model, api_key="", timeout=120, headers=None):
+    def __init__(self, base_url, model, api_key="", timeout=120, headers=None,
+                 adapter="openai", max_output=None):
         if urlsplit(base_url).scheme not in ("http", "https"):
             raise ValueError("base URL must use http or https")
-        self.url = base_url.rstrip("/") + "/chat/completions"
+        if adapter not in ("openai", "anthropic", "responses"):
+            raise ValueError("unknown model adapter: " + adapter)
+        self.adapter, self.max_output = adapter, max_output
+        self.url = base_url.rstrip("/") + {"openai": "/chat/completions",
+                                          "anthropic": "/v1/messages", "responses": "/responses"}[adapter]
         self.model, self.api_key, self.timeout = model, api_key, timeout
         self.headers = headers or {}
 
     def complete(self, messages, specs):
-        body = {"model": self.model, "messages": messages, "tools": specs, "stream": False}
+        body = request_body(self.adapter, self.model, messages, specs, self.max_output)
         headers = {**self.headers, "Content-Type": "application/json"}
-        if self.api_key:
+        if self.adapter == "anthropic":
+            headers.setdefault("anthropic-version", "2023-06-01")
+            if self.api_key:
+                headers["x-api-key"] = self.api_key
+        elif self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
         request = Request(self.url, data=json.dumps(body).encode(), headers=headers)
         try:
@@ -30,10 +40,7 @@ class Provider:
         except (ValueError, UnicodeError):
             raise RuntimeError("model endpoint returned invalid JSON") from None
         try:
-            choice = payload["choices"][0]
-            message = choice["message"]
-            if choice.get("finish_reason") in ("length", "content_filter"):
-                raise RuntimeError("model response incomplete: " + choice["finish_reason"])
+            message = response_message(self.adapter, payload)
             if message.get("role") != "assistant":
                 raise ValueError()
             calls = message.get("tool_calls") or []
@@ -53,6 +60,6 @@ class Provider:
                 raise RuntimeError("model returned an empty response")
             # Preserve reasoning/signature fields needed by compatible providers.
             return {k: v for k, v in message.items() if k in (
-                "role", "content", "tool_calls", "reasoning_content", "refusal")}
+                "role", "content", "tool_calls", "reasoning_content", "refusal", "_native")}
         except (KeyError, IndexError, TypeError, AttributeError, ValueError):
-            raise RuntimeError("invalid Chat Completions response") from None
+            raise RuntimeError(f"invalid {self.adapter} response") from None

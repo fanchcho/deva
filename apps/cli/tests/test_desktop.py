@@ -32,7 +32,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(selected["headers"], {"x-tenant": "test"})
         with self.assertRaises(ValueError):
             self.desktop.model("missing:model")
-        self.config["models"]["providers"][0]["adapter"] = "anthropic"
+        self.config["models"]["providers"][0]["adapter"] = "unknown"
         (self.home / "config.json").write_text(json.dumps(self.config))
         with self.assertRaisesRegex(ValueError, "not yet supported"):
             self.desktop.model()
@@ -79,6 +79,25 @@ class DesktopTests(unittest.TestCase):
                 return_value={"role": "assistant", "content": "ok"}) as complete:
             self.assertEqual(main(["--deva-home", str(self.home), "--workspace", str(self.root), "hello"]), 0)
             self.assertEqual(complete.call_count, 1)
+
+    def test_desktop_adapter_and_output_limit_reach_transport(self):
+        for adapter in ("openai", "anthropic", "responses"):
+            with self.subTest(adapter=adapter):
+                provider = self.config["models"]["providers"][0]
+                provider["adapter"] = adapter
+                provider["models"][0]["maxOutput"] = 2048
+                (self.home / "config.json").write_text(json.dumps(self.config))
+                observed = []
+                def complete(instance, *_):
+                    observed.append((instance.adapter, instance.max_output))
+                    return {"role": "assistant", "content": "ok"}
+                with patch.dict("os.environ", {}, clear=True), patch.object(Provider, "complete", complete):
+                    self.assertEqual(main(["--deva-home", str(self.home), "--workspace", str(self.root), "hi"]), 0)
+                self.assertEqual(observed, [(adapter, 2048)])
+        for value in (True, 0, 255, 2_000_001, "8192"):
+            provider["models"][0]["maxOutput"] = value
+            (self.home / "config.json").write_text(json.dumps(self.config))
+            self.assertIsNone(self.desktop.model()["max_output"])
 
     def test_encrypted_key_is_not_used_as_plaintext(self):
         (self.home / "secrets.json").write_text(json.dumps({"p": "encrypted-value"}))

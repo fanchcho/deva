@@ -24,6 +24,8 @@ def parser():
     result.add_argument("prompt", nargs="?", help="one-shot prompt; omit for interactive chat")
     result.add_argument("--workspace", type=Path, default=Path.cwd())
     result.add_argument("--model", default=os.environ.get("DEVA_MODEL"))
+    result.add_argument("--adapter", choices=("openai", "anthropic", "responses"))
+    result.add_argument("--max-output", type=positive, help="maximum model output tokens")
     result.add_argument("--base-url", default=os.environ.get("OPENAI_BASE_URL"))
     result.add_argument("--deva-home", type=Path, default=os.environ.get("DEVA_HOME"),
                         help="read desktop data from this directory (or DEVA_HOME)")
@@ -80,13 +82,20 @@ def main(argv=None):
             arguments.error("set --model, DEVA_MODEL or --deva-home with a desktop default model")
         if args.base_url and selected:
             arguments.error("--base-url/OPENAI_BASE_URL overrides require an explicit --model")
-        provider = Provider(args.base_url or selected.get("base_url") or "https://api.openai.com/v1",
-                            model, os.environ.get("OPENAI_API_KEY", ""), args.timeout, selected.get("headers"))
-        if selected and not os.environ.get("OPENAI_API_KEY"):
+        adapter = args.adapter or selected.get("adapter") or "openai"
+        if args.adapter and selected and args.adapter != selected["adapter"]:
+            arguments.error("adapter override requires an explicit --model and --base-url")
+        key_name = "ANTHROPIC_API_KEY" if adapter == "anthropic" else "OPENAI_API_KEY"
+        api_key = os.environ.get(key_name, "")
+        default_url = "https://api.anthropic.com" if adapter == "anthropic" else "https://api.openai.com/v1"
+        provider = Provider(args.base_url or selected.get("base_url") or default_url,
+                            model, api_key, args.timeout, selected.get("headers"), adapter,
+                            args.max_output or selected.get("max_output"))
+        if selected and not api_key:
             secrets_path = desktop.home / "secrets.json"
             if secrets_path.exists() and desktop.read("secrets.json").get(selected["provider_id"]):
                 raise ValueError("desktop encrypted credential requires a native credential adapter; "
-                                 "temporarily set OPENAI_API_KEY explicitly")
+                                 f"temporarily set {key_name} explicitly")
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout)
         print(f"Session: {session.id}", file=sys.stderr)
         if args.prompt is not None or not sys.stdin.isatty():
