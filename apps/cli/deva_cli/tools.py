@@ -43,9 +43,10 @@ class Tools:
         self.workspace, self.approve, self.command_timeout = workspace, approve, command_timeout
         self.extensions = extensions
         self.mcp = None
+        self.subagents = None
 
     def specs(self):
-        return (self.mcp.specs if self.mcp else []) + SPECS + [{"type": "function", "function": {"name": name, "description": desc,
+        return (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + SPECS + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
@@ -66,8 +67,10 @@ class Tools:
             raise ValueError("path is outside workspace")
         return path
 
-    def execute(self, name, arguments):
+    def execute(self, name, arguments, call_id=None):
         try:
+            if self.subagents and name in ("run_subagent", "send_to_subagent"):
+                return self.subagents.execute(name, arguments, call_id)
             if self.mcp and name in self.mcp.routes:
                 return self.mcp.call(name, arguments)
             if name in EXTRA:

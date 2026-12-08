@@ -14,6 +14,7 @@ from .personas import bind_persona, list_personas, selected_desktop_model
 from .session import Session
 from .tools import Tools
 from .mcp_client import McpClient, configured_servers
+from .subagents import Subagents
 
 
 def positive(value):
@@ -96,6 +97,8 @@ def main(argv=None):
             print(json.dumps(result, ensure_ascii=False))
             return 0
         session = Session(args.workspace, args.resume)
+        if session.subagent:
+            raise ValueError("subagent sessions must be continued with send_to_subagent in their parent session")
         if args.import_desktop_session:
             import_chat(desktop, args.import_desktop_session, session)
         persona = bind_persona(session, desktop, args.persona)
@@ -123,6 +126,7 @@ def main(argv=None):
                                  f"temporarily set {key_name} explicitly")
         extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
+        tools.subagents = Subagents(session, provider, tools, args.max_steps)
         if args.mcp:
             mcp = McpClient(configured_servers(desktop, persona), session.workspace, tools.approve,
                             reserved=[s["function"]["name"] for s in tools.specs()])

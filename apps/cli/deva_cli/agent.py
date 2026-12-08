@@ -3,12 +3,12 @@ import subprocess
 
 
 
-def run_turn(session, provider, tools, prompt, emit, max_steps=20):
+def run_turn(session, provider, tools, prompt, emit, max_steps=20, system_override=None):
     with session.turn_lock():
-        return run_locked_turn(session, provider, tools, prompt, emit, max_steps)
+        return run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_override)
 
 
-def run_locked_turn(session, provider, tools, prompt, emit, max_steps):
+def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_override=None):
     session.messages.append({"role": "user", "content": prompt})
     system = {"role": "system", "content": (
         "You are Deva, a coding assistant. Use tools to inspect before editing. "
@@ -22,6 +22,10 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps):
     try:
         if tools.extensions:
             system["content"] += tools.extensions.context()
+        if system_override is not None:
+            system["content"] = system_override
+        if tools.subagents:
+            tools.subagents.system = system["content"]
         for _ in range(max_steps):
             session.save()
             message = provider.complete([system, *session.messages], tools.specs())
@@ -34,7 +38,7 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps):
                 return
             for call in calls:
                 try:
-                    result = tools.execute(call["function"]["name"], call["function"]["arguments"])
+                    result = tools.execute(call["function"]["name"], call["function"]["arguments"], call["id"])
                 except subprocess.TimeoutExpired:
                     result = "Tool execution timed out and was terminated; inspect any partial changes."
                 session.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})

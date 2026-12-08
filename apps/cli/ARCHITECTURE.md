@@ -23,6 +23,8 @@ flowchart TD
     Agent --> Tools[tools.py 工具目录与执行]
     CLI --> MCP[mcp_client.py MCP 生命周期]
     Tools --> MCP
+    Tools --> Subagents[subagents.py 子会话派发与续聊]
+    Subagents --> Agent
     Tools --> Search[search.py ripgrep 检索]
     Tools --> Extensions
     Agent --> Session
@@ -42,6 +44,7 @@ flowchart TD
 | `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
 | `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | 存储并发基础，桌面尚未共用锁协议 |
 | `memory_write.py` | 桌面 v2 记忆写入、更新、删除及配额校验 | `memory.ts`，不含自动归纳 |
+| `subagents.py` | 内置子智能体类型、独立/fork 历史、工具收窄和持久续聊 | `subagents.ts`、`subagent-run.ts` 的前台执行子集 |
 | `mcp_client.py` | 桌面 MCP 配置过滤、SDK 连接、工具发现和调用 | `mcp-config.ts`、`mcp.ts` 的传输子集 |
 | `desktop_sync.py` | 导入来源增量写回、索引更新、冲突检查与中断恢复 | `chat-store.ts` 格式的离线适配 |
 
@@ -159,3 +162,11 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 启动顺序是配置启用/角色筛选、检查无法解密的引用、初始化连接、分页发现工具、加入工具表。MCP 与内置工具统一经过 Tools 分派，调用前校验 JSON Schema 并走主会话批准回调。结果保留 MCP 的 isError、文本和 structuredContent，二进制内容明确标记尚不支持。连接/调用超时不会自动重放。仅支持当前进程生命周期，不提供桌面后台重连和 OAuth 管理。
 
 `test_mcp.py` 使用官方 SDK 启动真实本地 stdio、SSE、Streamable HTTP 服务器，验证发现、结果、参数、拒绝、超时、错误和清理。基础无扩展环境会跳过传输测试；完整验证需安装 `[mcp]`。Python 3.14 下当前 SDK 的测试服务会发出 Pydantic 前向引用警告，不影响已验证的协议行为。
+
+## 11. 子智能体隔离与恢复
+
+`Subagents` 持有父会话、Provider 和 Tools。派发建立独立 CLI Session，ID 从父会话 ID 和调用 ID 派生，同一调用重复提交不会隐式重跑。子会话的 subagent 字段保存父 ID、类型、定格的系统提示与工具名称范围；send_to_subagent 校验所属父会话，在同一锁机制下继续历史。
+
+非 fork 仅携带任务描述与工作区规则；fork 复制父历史并去掉正在派发的 assistant 工具批次及其结果，防止把未闭合调用送给模型。工具表收窄后，执行入口再次检查可用名称，模型猜到隐藏工具名也无法绕过。每次实际写入、命令和 MCP 操作仍使用父会话批准回调。子会话禁止递归派发、技能加载与记忆写入。
+
+子会话逐步保存完整过程，父会话只收到最后结论和子 ID；失败返回明确的未完成结果，Ctrl+C 则穿透结束进程，两层历史分别修复未完成调用。当前是前台串行，不承诺桌面并行/后台通知行为，也不直接读写桌面 data/subagents。`test_subagents.py` 覆盖父子闭环、上下文隔离、fork、工具收窄、批准继承、恢复、越权续聊、重复调用和失败保存。
