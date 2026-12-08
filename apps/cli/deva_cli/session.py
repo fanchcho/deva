@@ -19,12 +19,14 @@ class Session:
             raise ValueError("session directory escapes workspace")
         self.messages = []
         self.desktop_origin = None
+        self.persona = None
         if session_id:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if data.get("version") != 1 or data.get("workspace") != str(self.workspace):
                 raise ValueError("incompatible session or workspace")
             self.messages = data["messages"]
             self.desktop_origin = data.get("desktop_origin")
+            self.persona = data.get("persona")
             if not isinstance(self.messages, list):
                 raise ValueError("invalid session messages")
             self.repair_pending()
@@ -49,7 +51,8 @@ class Session:
             with temporary.open("x", encoding="utf-8") as handle:
                 os.chmod(temporary, 0o600)
                 json.dump({"version": 1, "workspace": str(self.workspace),
-                           "messages": self.messages, "desktop_origin": self.desktop_origin},
+                           "messages": self.messages, "desktop_origin": self.desktop_origin,
+                           "persona": self.persona},
                           handle, ensure_ascii=False, indent=2)
                 handle.flush()
                 os.fsync(handle.fileno())

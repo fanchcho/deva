@@ -28,7 +28,7 @@ EXTRA = {
               "glob": {"type": "string"}, "ignore_case": {"type": "boolean"}}, ["pattern"]),
     "skill": ("Load an enabled desktop custom skill by name or folder ID.",
               {"name": {"type": "string"}}, ["name"]),
-    "memory_read": ("Read global/project memory index, or full entries by IDs.",
+    "memory_read": ("Read global/current-role/project memory index, or full entries by IDs.",
                     {"ids": {"type": "array", "items": {"type": "string"}}}, []),
 }
 

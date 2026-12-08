@@ -136,8 +136,11 @@ def import_chat(desktop, ident, session):
     data = desktop.chat(ident)
     if data.get("focusRoot") and Path(data["focusRoot"]).resolve() != session.workspace:
         raise ValueError("desktop session workspace differs; pass its focusRoot as --workspace")
-    if data.get("personaId") or data.get("members") or data.get("parentId"):
-        raise ValueError("desktop role/member context is not yet supported")
+    if data.get("members") or data.get("parentId"):
+        raise ValueError("desktop member context is not yet supported")
+    if data.get("personaId"):
+        from .personas import bind_persona
+        bind_persona(session, desktop, data["personaId"])
     # Desktop saves the active model prefix in messages even when older display history is split.
     session.messages = convert_messages(data["messages"])
     session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model")}

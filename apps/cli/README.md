@@ -31,7 +31,21 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 配置适配目前支持 `config.json` 的 `models.activeModelId`、服务商 `apiHost`、`adapter`、模型 `maxOutput`、模型引用和自定义请求头。显式 `--model` / `DEVA_MODEL` 使用原有独立模式；覆盖地址时也必须显式指定模型，避免把桌面服务商的请求头发到另一个地址。
 
-桌面会话导入目前仅支持文本及无图片、无签名的工具历史，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。带角色/成员的会话、多媒体或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，继续传入相同 `--deva-home` 可沿用其模型引用。
+桌面会话导入目前支持文本、无图片无签名的工具历史和单角色绑定，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。成员会话、多媒体或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，必须继续传入相同 `--deva-home`。
+
+## 桌面角色
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --list-personas
+PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --persona engineer --workspace /project '分析项目'
+PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspace /project --resume 会话ID
+```
+
+`--persona` 接受角色文件 ID，读取 `personas/<id>.md` 的正文作为附加指令。未指定时，如果桌面有 `general.md`，新会话使用 general；没有则保持无角色模式。与桌面会话按 ID 绑定的行为一致，不使用旧 `personas.enabled` 开关作为会话访问闸门。
+
+每条 CLI 会话固定角色 ID 和来源目录，保存角色模型引用；续聊读取该角色最新指令，保留会话已有模型引用。偏好模型被删除时回落桌面默认模型；显式指定不存在的 `--desktop-model` 则报错。导入会话优先使用原会话模型。恢复时拒绝更换角色或来源目录；角色已删除时当前 CLI 报错，不做桌面的 general 自动回退。
+
+技能遵循当前角色的 `skills.roles` 过滤；记忆包含全局、当前角色及当前项目三层。角色 `workspace` 字段只列出，不自动更改 CLI 工作目录，仍使用 `--workspace` 或当前目录。角色创建/修改、默认角色工作区、头像和成员协作尚未迁移。
 
 桌面 `secrets.json` 使用 Electron/操作系统凭据加密，当前 Python 未实现对应的解密适配器；有已加密密钥时明确报错，暂时可显式设置 `OPENAI_API_KEY`（OpenAI/Responses）或 `ANTHROPIC_API_KEY`（Anthropic）。不会将密文作为明文密钥发送，不会自动修改原密钥库。
 
@@ -72,7 +86,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 
 - OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，当前使用非流式响应。
 - `read_file`、`list_dir`、`write_file`、`edit_file`、`run_command`、`glob`、`grep`；工具返回文本最多 24,000 字符。grep 使用 ripgrep 正则，语法和非法表达式处理与桌面不完全一致。
-- 指定桌面目录时提供 `skill` 和 `memory_read`：发现已启用且没有角色限制的自定义技能，按需加载正文；读取全局/当前项目记忆。技能加载后可只读访问其资源目录。尚不支持内置元技能、角色记忆、记忆写入及 `/技能名` 展开。
+- 指定桌面目录时提供 `skill` 和 `memory_read`：发现当前角色可用且已启用的自定义技能，按需加载正文；读取全局/当前角色/当前项目记忆。无角色时不暴露角色限定技能。技能加载后可只读访问其资源目录。尚不支持内置元技能、记忆写入及 `/技能名` 展开。
 - 文件工具拒绝越出 workspace 的路径（包括符号链接）。Shell 命令以 workspace 为工作目录，**不是沙箱**；批准后可访问进程拥有权限的资源。命令输出当前在内存中收集，避免运行无限输出的命令。
 - 默认逐次确认写入和命令；非交互输入默认拒绝这些操作，`--yes` 显式授权。
 - 自动读取 workspace 根目录 `AGENTS.md`；子目录规则需 Agent 按任务读取。
@@ -81,7 +95,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容、系统凭据解密、流式输出、模型专属思考参数、MCP、完整技能管理、角色及记忆写入/归纳、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
+尚未迁移：完整桌面数据双向兼容、系统凭据解密、流式输出、模型专属思考参数、MCP、完整技能管理、角色管理及记忆写入/归纳、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
 
 ## 验证
 

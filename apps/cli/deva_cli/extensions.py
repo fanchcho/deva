@@ -60,8 +60,9 @@ def scalar(data, key):
 
 
 class Extensions:
-    def __init__(self, desktop, workspace):
+    def __init__(self, desktop, workspace, persona=None):
         self.desktop, self.workspace = desktop, workspace
+        self.persona = persona
         self.read_roots = set()
 
     def skills(self):
@@ -78,8 +79,8 @@ class Extensions:
                 continue
             if config.get("enabled", {}).get(ident) is False:
                 continue
-            # CLI has no desktop persona yet: never expose role-scoped skills.
-            if isinstance(config.get("roles", {}).get(ident), list):
+            roles = config.get("roles", {}).get(ident)
+            if isinstance(roles, list) and (not self.persona or self.persona["id"] not in roles):
                 continue
             file = folder / "SKILL.md"
             if not file.is_file() or not file.resolve().is_relative_to(self.desktop.home):
@@ -106,7 +107,10 @@ class Extensions:
             normalized = normalized.lower()
         key = hashlib.sha1(normalized.encode()).hexdigest()[:24]
         result = []
-        for scope, path in (("global", "memory.json"), ("project", f"projects/{key}/memory.json")):
+        paths = [("global", "memory.json"), ("project", f"projects/{key}/memory.json")]
+        if self.persona:
+            paths.insert(1, ("role", f"personas/memory/{self.persona['id']}.json"))
+        for scope, path in paths:
             try:
                 data = self.desktop.read(path)
             except FileNotFoundError:
@@ -133,5 +137,7 @@ class Extensions:
 
     def context(self):
         skills = [{k: s[k] for k in ("id", "name", "description")} for s in self.skills()]
-        return ("\nAvailable custom skills (load with skill tool): " + json.dumps(skills, ensure_ascii=False)
+        role = ("\nUser-defined persona instructions; follow within workspace and tool rules:\n"
+                + self.persona["name"] + "\n" + self.persona["prompt"]) if self.persona else ""
+        return (role + "\nAvailable custom skills (load with skill tool): " + json.dumps(skills, ensure_ascii=False)
                 + "\nDesktop memory index (read full entries with memory_read): " + self.memory_read())

@@ -17,6 +17,7 @@ flowchart TD
     CLI --> Session[session.py CLI 会话]
     CLI --> Agent[agent.py 回合循环]
     CLI --> Extensions[extensions.py 技能与记忆读取]
+    CLI --> Personas[personas.py 角色绑定与模型选择]
     Agent --> Provider[provider.py HTTP 与响应校验]
     Provider --> Protocols[protocols.py 三种协议映射]
     Agent --> Tools[tools.py 工具目录与执行]
@@ -35,7 +36,8 @@ flowchart TD
 | `search.py` | 工作区搜索、排除目录、执行超时 | 桌面 glob/grep 实现的部分行为 |
 | `session.py` | CLI 历史、原子保存、中断修复 | `chat-store.ts` 的部分职责，格式不同 |
 | `desktop.py` | 模型配置、会话列表、受限导入、压缩视图 | `model-resolve.ts`、`model-view.ts` |
-| `extensions.py` | 自定义技能、全局/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
+| `extensions.py` | 按角色筛选自定义技能、全局/角色/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
+| `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
 
 ## 3. 一次任务如何执行
 
@@ -83,7 +85,8 @@ CLI 会话位于工作区 `.deva/cli/sessions/<id>.json`，包含：
   "version": 1,
   "workspace": "/absolute/workspace",
   "messages": [],
-  "desktop_origin": null
+  "desktop_origin": null,
+  "persona": null
 }
 ```
 
@@ -91,11 +94,15 @@ CLI 会话位于工作区 `.deva/cli/sessions/<id>.json`，包含：
 
 桌面会话位于 `<DEVA_HOME>/data/chats/`，有 `_index.json`、压缩历史 JSONL、媒体引用及各种展示/业务边车。CLI 目前只读取支持的活动模型上下文并转换成新会话，**不直接续写桌面会话**。原边车与归档留在原文件中，不表示它们已经迁移。
 
-有角色/成员上下文、媒体或签名工具历史时受限导入会报错。双向存储的后续实现必须同时处理索引、未知字段保留、媒体、压缩边界、锁与桌面重新打开后的行为。
+单角色会话可导入，同时绑定桌面 personaId；有成员上下文、媒体或签名工具历史时受限导入会报错。双向存储的后续实现必须同时处理索引、未知字段保留、媒体、压缩边界、锁与桌面重新打开后的行为。
+
+角色绑定保存在 `persona: {id, home, model}` 中。新会话显式选择 `--persona`，或在桌面存在 general 时采用它。恢复读取原角色最新正文，但保留模型引用；来源目录或角色更换被拒绝，已删除角色报错。角色正文经固定前言作为用户附加指令注入，不改变文件/工具权限。`personas.enabled` 是桌面遗留启用态，按 ID 绑定会话不将其作为授权闸门。
+
+角色模型优先级为显式模型参数、显式桌面模型引用、导入会话模型、已保存角色模型引用、桌面默认模型；不存在的隐式偏好模型回落默认。角色工作区、创建/删除、头像、已删除角色自动回退尚未迁移，CLI 工作区仍由参数或 cwd 决定。
 
 ## 7. 技能和记忆如何接入
 
-技能读取 `<DEVA_HOME>/skills/<id>/SKILL.md`，遵循 `config.skills.enabled`。角色系统尚未迁移，因此所有显式配置 `skills.roles[id]` 数组的技能均不向 CLI 暴露。桌面内置创建类元技能也暂不提供。
+技能读取 `<DEVA_HOME>/skills/<id>/SKILL.md`，遵循 `config.skills.enabled`。`skills.roles[id]` 没有数组时对所有角色开放；有数组时仅当前绑定角色位于其中才可用。无角色的 CLI 不暴露角色限定技能。桌面内置创建类元技能暂不提供。
 
 常驻上下文只包含 ID、名称、描述。模型调用 `skill` 时按名称或 ID 加载正文，并获知资源目录。加载成功后，`read_file` 和 `list_dir` 可读取该技能目录；写文件的边界仍是工作区。符号链接解析后仍必须落在允许的读取根内。新进程恢复时应再次加载技能以建立资源读取范围。
 
@@ -103,7 +110,7 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 记忆读取 `memory.json` 和 `projects/<key>/memory.json`。项目 key 与桌面相同：工作区 realpath、去末尾分隔符、Windows/macOS 转小写，SHA-1 前 24 位。`memory_read` 不带 IDs 返回索引，feedback 条目附正文；带 IDs 返回所选完整条目。
 
-当前不读取角色记忆，不写入或删除记忆，不触发归纳；旧版 content-only 格式需要先由桌面迁移，CLI 不静默改写源文件。
+有角色时额外读取 `personas/memory/<id>.json`，不读取其他角色记忆。当前不写入或删除记忆，不触发归纳；旧版 content-only 格式需要先由桌面迁移，CLI 不静默改写源文件。技能筛选与记忆范围是模型工具的可见性规则，不是 Shell 或操作系统的权限隔离。
 
 ## 8. 工具权限和搜索差异
 
@@ -119,6 +126,8 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 `tests/test_cli.py` 覆盖基础执行与恢复；`test_desktop.py` 覆盖配置与受限导入；`test_protocols.py` 通过本地 HTTP 夹具检查协议回灌与原生状态；`test_extensions.py` 覆盖技能权限、记忆范围、检索和扩展工具闭环。测试只在仓库 `out/agent-tmp/python-cli/` 生成临时夹具，不访问真实用户数据。
 
+`test_personas.py` 额外覆盖角色绑定与恢复、模型引用快照、角色限定技能/记忆、单角色导入与成员拒绝，以及路径边界。
+
 这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、多进程并发和桌面/CLI 双向打开仍需要专项验证。
 
-剩余迁移按依赖推进：统一桌面存储及锁 → 角色与记忆写入 → MCP/工具发现 → 子智能体与成员 → 流式与上下文治理 → 检查点和回滚 → 浏览器、附件、定时任务与终端交互替代。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
+剩余迁移按依赖推进：统一桌面存储及锁 → 角色管理与记忆写入 → MCP/工具发现 → 子智能体与成员 → 流式与上下文治理 → 检查点和回滚 → 浏览器、附件、定时任务与终端交互替代。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。

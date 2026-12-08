@@ -9,6 +9,7 @@ from .agent import run_turn
 from .desktop import Desktop, import_chat
 from .extensions import Extensions
 from .provider import Provider
+from .personas import bind_persona, list_personas, selected_desktop_model
 from .session import Session
 from .tools import Tools
 
@@ -31,6 +32,8 @@ def parser():
     result.add_argument("--deva-home", type=Path, default=os.environ.get("DEVA_HOME"),
                         help="read desktop data from this directory (or DEVA_HOME)")
     result.add_argument("--desktop-model", help="desktop providerId:modelId; default is activeModelId")
+    result.add_argument("--persona", help="desktop persona ID, bound to this CLI session")
+    result.add_argument("--list-personas", action="store_true")
     result.add_argument("--list-desktop-sessions", action="store_true")
     result.add_argument("--import-desktop-session", metavar="ID", help="import supported context into a new CLI session")
     result.add_argument("--resume", metavar="SESSION_ID")
@@ -67,8 +70,13 @@ def main(argv=None):
         if args.import_desktop_session and args.resume:
             arguments.error("--import-desktop-session and --resume are mutually exclusive")
         desktop = Desktop(args.deva_home) if args.deva_home else None
-        if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model) and not desktop:
+        if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model
+                or args.persona or args.list_personas) and not desktop:
             arguments.error("desktop operations require --deva-home or DEVA_HOME")
+        if args.list_personas:
+            for record in list_personas(desktop):
+                print(json.dumps({k: v for k, v in record.items() if k != "prompt"}, ensure_ascii=False))
+            return 0
         if args.list_desktop_sessions:
             for item in desktop.sessions():
                 print(json.dumps(item, ensure_ascii=False))
@@ -76,8 +84,10 @@ def main(argv=None):
         session = Session(args.workspace, args.resume)
         if args.import_desktop_session:
             import_chat(desktop, args.import_desktop_session, session)
-        saved_ref = (session.desktop_origin or {}).get("model")
-        selected = desktop.model(args.desktop_model or saved_ref) if desktop and not args.model else {}
+        persona = bind_persona(session, desktop, args.persona)
+        selected = selected_desktop_model(desktop, args.desktop_model, session) if desktop and not args.model else {}
+        if session.persona and selected:
+            session.persona["model"] = selected["provider_id"] + ":" + selected["model"]
         model = args.model or selected.get("model")
         if not model:
             arguments.error("set --model, DEVA_MODEL or --deva-home with a desktop default model")
@@ -97,7 +107,7 @@ def main(argv=None):
             if secrets_path.exists() and desktop.read("secrets.json").get(selected["provider_id"]):
                 raise ValueError("desktop encrypted credential requires a native credential adapter; "
                                  f"temporarily set {key_name} explicitly")
-        extensions = Extensions(desktop, session.workspace) if desktop else None
+        extensions = Extensions(desktop, session.workspace, persona) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         print(f"Session: {session.id}", file=sys.stderr)
         if args.prompt is not None or not sys.stdin.isatty():
