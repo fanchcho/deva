@@ -7,6 +7,7 @@ import sys
 import time
 
 from .storage import atomic_json, file_lock, read_bytes
+from .data_lock import data_home_lock
 
 TYPES = {"user": "用户", "feedback": "做事方式", "project": "进展", "reference": "资料"}
 
@@ -51,6 +52,11 @@ def location(extensions, args):
 
 
 def mutate_memory(extensions, args, delete=False):
+    with data_home_lock(extensions.desktop.home):
+        return mutate_locked_memory(extensions, args, delete)
+
+
+def mutate_locked_memory(extensions, args, delete=False):
     if not extensions.allow_memory_write:
         raise ValueError("memory writes require --desktop-write-offline; close desktop writers first")
     path, prefix, metadata, limits = location(extensions, args)

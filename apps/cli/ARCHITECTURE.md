@@ -48,7 +48,7 @@ flowchart TD
 | `schedule.py` / `tasks.py` | cron/时区、离线到期任务执行、运行日志和任务会话回写 | `schedule.ts`、`scheduler.ts`、`tasks.ts` 的执行子集 |
 | `attachments.py` | 工作区附件、桌面媒体引用校验和三协议内容映射 | `attachments.ts`、`media-store.ts` 的用户附件子集 |
 | `checkpoints.py` | 文件写入前日志、冲突检查、可重试的文件回滚 | `checkpoints.ts` 的文件恢复子集 |
-| `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | 存储并发基础，桌面尚未共用锁协议 |
+| `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | CLI 细粒度存储锁；跨端使用 data-home-lock |
 | `memory_write.py` | 桌面 v2 记忆写入、更新、删除及配额校验 | `memory.ts`，不含自动归纳 |
 | `subagents.py` | 内置子智能体类型、独立/fork 历史、工具收窄和持久续聊 | `subagents.ts`、`subagent-run.ts` 的前台执行子集 |
 | `mcp_client.py` | 桌面 MCP 配置过滤、SDK 连接、工具发现和调用 | `mcp-config.ts`、`mcp.ts` 的传输子集 |
@@ -107,7 +107,7 @@ CLI 会话位于工作区 `.deva/cli/sessions/<id>.json`，包含：
 
 导入时 `desktop_origin` 记录来源目录、桌面会话 ID 和模型引用。保存采用目标同目录的临时文件、flush/fsync、原子替换。`run_turn` 在追加用户消息或调用模型前取得会话锁，持有至回合结束；其他 CLI 写入者立即收到忙碌错误。加载时保留磁盘字节快照，每次保存前比较，旧实例不会覆盖新状态。
 
-锁由 POSIX `flock` 或 Windows `msvcrt.locking` 实现，锁文件不删除，内核在句柄关闭或进程退出时释放锁。磁盘快照检查能发现多数外部改动，但不参与锁的其他写入者仍存在检查与替换间的竞争窗口；因此该机制不是桌面与 CLI 的完整共同锁。
+锁由 POSIX `flock` 或 Windows `msvcrt.locking` 实现，锁文件不删除，内核在句柄关闭或进程退出时释放锁。磁盘快照检查能发现多数外部改动，但不参与锁的其他写入者仍存在检查与替换间的竞争窗口；跨端缓存互斥另由数据目录独占锁保护，见第 17 节。
 
 桌面会话位于 `<DEVA_HOME>/data/chats/`，有 `_index.json`、压缩历史 JSONL、媒体引用及各种展示/业务边车。导入读取支持的活动模型上下文并转换成新 CLI 会话，平时续聊只写 CLI 格式；原边车与归档留在原文件中。
 
@@ -159,7 +159,7 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、Windows/网络文件系统锁和桌面/CLI 双向打开仍需要专项验证。
 
-剩余迁移包括：桌面共同锁及完整双向存储、系统凭据解密、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、子智能体后台并行与成员、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、桌面浏览器登录态与人工接管，以及定时任务管理/决策/通知。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
+剩余迁移包括：完整双向存储及并行编辑合并、系统凭据解密、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、子智能体后台并行与成员、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、桌面浏览器登录态与人工接管，以及定时任务管理/决策/通知。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
 
 ## 10. MCP 生命周期
 
@@ -216,3 +216,13 @@ Browser 对象绑定主 CLI 会话，首次已批准调用才加载 Playwright�
 snapshot 提取正文及可见交互元素，编号绑定真实 ElementHandle；每次快照清空映射并递增编号，拒绝旧引用。click/fill/select_option/keyboard 走浏览器真实事件。弹出页加入标签表；页内 JS evaluate 结果与新快照一起返回。截图写入会话浏览器目录并返回路径，尚无自动图片回灌。对话框自动 dismiss，下载默认关闭；show/handoff/dialog 交互尚不支持。
 
 浏览器关闭顺序是 context、Playwright 驱动和配置锁。test_browser.py 使用真实本地 HTTP 页面和 Chromium 验证页面结构、输入点击、选择框、弹出标签、截图、引用失效、持久 localStorage、并发拒绝和关闭。需显式 DEVA_TEST_BROWSER=1；未装浏览器时基础套件不把这部分视为通过。
+
+## 17. 跨运行时数据目录所有权
+
+Python data_lock.py 与桌面 data-home-lock.ts 共同实现 `.deva-writer-lock` 协议：原子 mkdir 决定唯一持有者，owner.json 记录 version/token/pid/host/runtime；释放前必须核验 token，随后 unlink owner 和 rmdir 空目录。已有目录、未知 owner、崩溃遗留锁都不自动接管，避免 PID 复用或延迟进程造成双写。
+
+桌面 getDevaHome 在设置缓存路径之前取得锁，进程 exit 才释放，覆盖配置、会话缓存、记忆、任务与退出落盘。主入口在注册服务前显式取得数据目录，失败时显示错误并退出。CLI offline 命令整个生命周期持锁，sync_session/mutate_memory/run_due 同时保护直接调用入口；线程 RLock 串行化，进程和真实目录组成的 key 支持同进程嵌套操作。已有每会话和每文件的 OS 锁、磁盘快照校验继续生效。
+
+独占范围是整个桌面数据目录，因为桌面的模块级缓存尚无跨端变更通知；单文件锁释放后，旧缓存仍可能覆盖新文件。此阶段主动拒绝并行写端，不承诺实时双向合并。只读 CLI 可继续访问，读取不是多文件原子快照。异常锁需确认所有写入者退出后人工恢复，操作步骤见 README。
+
+test_data_lock.py 以真实 Node 配置入口和 Python 子进程验证两个方向互斥、桌面正常退出后释放、三种 CLI 写入口被阻止、Python 嵌套调用、异常清理、强杀后拒绝抢锁以及所有权改变后保留锁。Linux 本地文件系统通过；跨系统和网络文件系统的行为仍需专项验收。

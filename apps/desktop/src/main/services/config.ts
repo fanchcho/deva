@@ -1,7 +1,8 @@
 import { app, ipcMain } from 'electron'
-import { existsSync, mkdirSync, readFileSync } from 'fs'
+import { readFileSync } from 'fs'
 import { join } from 'path'
 import { writeFileAtomic } from './atomic-write'
+import { acquireDataHomeLock } from './data-home-lock'
 
 /**
  * 应用配置存储（主进程）。
@@ -18,12 +19,13 @@ let home = ''
 export function getDevaHome(): string {
   if (home) return home
   const override = process.env.DEVA_HOME?.trim()
-  home = override && override.length > 0 ? override : join(app.getPath('home'), '.deva')
-  try {
-    if (!existsSync(home)) mkdirSync(home, { recursive: true })
-  } catch {
-    /* 目录创建失败：后续读写各自兜底，不阻断启动 */
-  }
+  const selected = override && override.length > 0 ? override : join(app.getPath('home'), '.deva')
+  const release = acquireDataHomeLock(selected)
+  // Hold through final session flush and asynchronous shutdown. Only process exit releases ownership.
+  process.once('exit', () => {
+    try { release() } catch (error) { console.error('[data-home-lock]', error) }
+  })
+  home = selected
   return home
 }
 

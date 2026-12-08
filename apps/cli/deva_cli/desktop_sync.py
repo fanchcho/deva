@@ -5,6 +5,7 @@ import re
 import time
 
 from .storage import atomic_json, file_lock, read_bytes
+from .data_lock import desktop_writer
 
 
 def digest(raw):
@@ -93,6 +94,7 @@ def update_index(desktop, source):
     atomic_json(path, rows)
 
 
+@desktop_writer
 def sync_session(desktop, session, offline=False):
     if not offline:
         raise ValueError("sync requires --desktop-write-offline; close desktop writers first")

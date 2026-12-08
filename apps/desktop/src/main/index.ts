@@ -1,7 +1,7 @@
-import { app, shell, BrowserWindow, ipcMain, nativeTheme, Tray, Menu } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, nativeTheme, Tray, Menu, dialog } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { getConfig, registerConfigIpc } from './services/config'
+import { getConfig, getDevaHome, registerConfigIpc } from './services/config'
 import { getAppIcon, getTrayIcon } from './services/tray-icon'
 import { registerWorkspaceIpc } from './services/workspace'
 import { registerSecretsIpc } from './services/secrets'
@@ -284,6 +284,13 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
+  try {
+    getDevaHome()
+  } catch (error) {
+    dialog.showErrorBox('Deva 数据目录不可用 / data directory unavailable', String(error))
+    app.exit(1)
+    return
+  }
   electronApp.setAppUserModelId('dev.sqfcy.deva')
   // 便携版没有开始菜单快捷方式：注册通知显示名与图标，否则通知标题是原始 ID（须早于第一条通知）
   registerToastIdentity('dev.sqfcy.deva')

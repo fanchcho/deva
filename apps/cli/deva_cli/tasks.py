@@ -6,6 +6,7 @@ import time
 
 from .schedule import next_run
 from .storage import atomic_json, file_lock, read_bytes
+from .data_lock import desktop_writer
 
 
 def task_path(desktop):
@@ -25,6 +26,7 @@ def read_tasks(desktop):
     return data
 
 
+@desktop_writer
 def run_due(desktop, runner, offline, authorized, now=None):
     if not offline or not authorized:
         raise ValueError("task execution requires --desktop-write-offline and --yes; stop desktop scheduling first")

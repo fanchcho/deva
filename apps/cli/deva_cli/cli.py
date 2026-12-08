@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import sys
+from contextlib import ExitStack
+from .data_lock import data_home_lock
 
 from .agent import run_turn
 from .desktop import Desktop, import_chat
@@ -100,6 +102,7 @@ def main(argv=None, unattended=False):
     mcp = None
     browser = None
     output = TerminalOutput()
+    data_locks = ExitStack()
     try:
         if args.list_sessions:
             root = args.workspace.resolve(strict=True)
@@ -112,6 +115,8 @@ def main(argv=None, unattended=False):
         if args.import_desktop_session and args.resume:
             arguments.error("--import-desktop-session and --resume are mutually exclusive")
         desktop = Desktop(args.deva_home) if args.deva_home else None
+        if desktop and args.desktop_write_offline:
+            data_locks.enter_context(data_home_lock(desktop.home))
         if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model
                 or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session or args.mcp
                 or args.list_tasks or args.run_due_tasks) and not desktop:
@@ -229,6 +234,9 @@ def main(argv=None, unattended=False):
             if browser:
                 browser.close()
         finally:
-            if mcp:
-                mcp.close()
+            try:
+                if mcp:
+                    mcp.close()
+            finally:
+                data_locks.close()
     return 0
