@@ -12,9 +12,10 @@ from .tools import Tools
 
 
 class ApprovalRequest:
-    def __init__(self, name, arguments):
+    def __init__(self, name, arguments, cancel=None):
         self.name, self.arguments = name, arguments
         self.ready, self.allowed = Event(), False
+        self.cancel, self.answer, self.owner = cancel, None, None
 
 
 class JobTools(Tools):
@@ -81,7 +82,7 @@ class Jobs:
                   "owner": owner, "report": report, "started_at": time.time(), "delivered": False,
                   "checkpoint_start": len(child.checkpoints)}
         def approve(name, arguments):
-            request = ApprovalRequest(name, arguments)
+            request = ApprovalRequest(name, arguments, cancel)
             self.approvals.put(request)
             while not request.ready.wait(0.1):
                 if cancel.is_set():
@@ -89,6 +90,16 @@ class Jobs:
             return request.allowed and not cancel.is_set()
         child_tools = JobTools(self.tools, child, approve, child.subagent["tools"], cancel)
         child_tools.member_tools = member_tools
+        if member_tools and self.tools.ask_user:
+            def ask(items):
+                request = ApprovalRequest("ask_user", items, cancel)
+                request.owner = next((m["name"] for m in self.parent.members if m.get("cliSessionId") == child.id), child.id)
+                self.approvals.put(request)
+                while not request.ready.wait(0.1):
+                    if cancel.is_set():
+                        return None
+                return request.answer if not cancel.is_set() else None
+            child_tools.ask_user = ask
         # Provider has no transport/session mutation; a copy isolates future per-child settings.
         provider = copy(self.provider)
         child.subagent.update(job_owner=owner, status="queued")
@@ -129,7 +140,13 @@ class Jobs:
             except Empty:
                 break
             try:
-                request.allowed = allow and self.tools.approve(request.name, request.arguments)
+                if not allow or (request.cancel and request.cancel.is_set()):
+                    continue
+                if request.name == "ask_user":
+                    if self.tools.ask_user:
+                        request.answer = self.tools.ask_user(request.arguments, owner=request.owner)
+                else:
+                    request.allowed = self.tools.approve(request.name, request.arguments)
             finally:
                 request.ready.set()
 

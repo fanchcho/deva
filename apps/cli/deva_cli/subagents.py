@@ -8,7 +8,7 @@ from .session import Session
 from .context import active_history
 
 READ_TOOLS = {"read_file", "list_dir", "glob", "grep", "run_command"}
-EXCLUDED = {"run_subagent", "send_to_subagent", "stop_subagent", "subagent_status", "skill", "memory_write", "memory_delete",
+EXCLUDED = {"ask_user", "run_subagent", "send_to_subagent", "stop_subagent", "subagent_status", "skill", "memory_write", "memory_delete",
             "create_member", "member_send", "member_stop", "member_status"}
 PROMPTS = {
     "general": "Complete the assigned task and return its conclusion with evidence.",

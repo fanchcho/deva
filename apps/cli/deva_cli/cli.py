@@ -208,6 +208,9 @@ def main(argv=None, unattended=False):
         extensions = Extensions(desktop, session.workspace, persona, (args.desktop_write_offline or args.desktop_live) and not unattended) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         tools.session = session
+        if not unattended and sys.stdin.isatty():
+            from .interaction import terminal_ask
+            tools.ask_user = terminal_ask
         if args.browser:
             from .browser import Browser
             browser = Browser(session, tools.approve)

@@ -49,10 +49,12 @@ class Tools:
         self.checkpoint_owner = None
         self.browser = None
         self.members = None
+        self.ask_user = None
 
     def specs(self):
         from .browser import SPEC as BROWSER_SPEC
-        return SPECS + (self.members.specs if self.members else []) + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
+        from .interaction import SPEC as ASK_SPEC
+        return SPECS + ([ASK_SPEC] if self.ask_user else []) + (self.members.specs if self.members else []) + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
@@ -75,6 +77,9 @@ class Tools:
 
     def execute(self, name, arguments, call_id=None):
         try:
+            if name == "ask_user" and self.ask_user:
+                from .interaction import ask
+                return ask(self.ask_user, arguments)
             if self.browser and name == "browser":
                 return self.browser.execute(arguments)
             if self.members and name in self.members.names:

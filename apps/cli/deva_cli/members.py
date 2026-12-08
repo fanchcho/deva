@@ -209,6 +209,8 @@ class Members:
             prompt += "\n" + instructions.read_text(encoding="utf-8")
         names = {s["function"]["name"] for s in self.subagents.tools.specs()} - EXCLUDED
         names |= MemberTools.names
+        if self.subagents.tools.ask_user:
+            names.add("ask_user")
         child.subagent = {"parent": self.parent.id, "agent": "member", "system": prompt,
                           "tools": sorted(names), "desktop_id": member["sessionId"],
                           "desktop_parent": (self.parent.desktop_origin or {}).get("id", self.parent.id)}
@@ -217,6 +219,12 @@ class Members:
 
     def send(self, member, args, call_id):
         child = self.child(member)
+        names = set(child.subagent["tools"])
+        if self.subagents.tools.ask_user:
+            names.add("ask_user")
+        else:
+            names.discard("ask_user")
+        child.subagent["tools"] = sorted(names)
         offline = bool(self.subagents.tools.extensions and self.subagents.tools.extensions.allow_memory_write)
         if self.desktop and child.desktop_origin and (offline or getattr(self.desktop, "live", False)):
             from .desktop_exchange import exchange_session
