@@ -44,6 +44,8 @@ class Tools:
         self.extensions = extensions
         self.mcp = None
         self.subagents = None
+        self.session = None
+        self.checkpoint_owner = None
 
     def specs(self):
         return SPECS + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
@@ -85,12 +87,12 @@ class Tools:
                 raise ValueError("arguments must match the tool schema")
             if name in ("write_file", "edit_file", "run_command") and not self.approve(name, args):
                 return "Denied by user; do not retry without new authorization."
-            result = self.dispatch(name, args)
+            result = self.dispatch(name, args, call_id)
             return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
         except (ValueError, OSError, TypeError, RuntimeError) as exc:
             return "Tool error: " + str(exc)
 
-    def dispatch(self, name, args):
+    def dispatch(self, name, args, call_id=None):
         if name == "run_command":
             return self.command(args["command"])
         path = self.path(args["path"], read=name in ("read_file", "list_dir"))
@@ -107,8 +109,12 @@ class Tools:
             if not old or content.count(old) != 1:
                 raise ValueError("old_text must match exactly once")
             content = content.replace(old, args["new_text"], 1)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        if self.session:
+            from .checkpoints import write_file
+            write_file(self.session, path, content, self.checkpoint_owner or call_id)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
         return "Saved " + str(path.relative_to(self.workspace))
 
     def execute_extra(self, name, arguments):

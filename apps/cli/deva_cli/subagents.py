@@ -81,12 +81,16 @@ class Subagents:
         if not child.subagent or child.subagent["parent"] != self.parent.id:
             raise ValueError("subagent does not belong to this parent session")
         emit = []
+        owner = self.tools.checkpoint_owner
+        self.tools.checkpoint_owner = call_id
         try:
             run_turn(child, self.provider, ChildTools(self.tools, child.subagent["tools"]), prompt,
                      emit.append, self.max_steps, child.subagent["system"])
             result = emit[-1] if emit else "No textual conclusion was returned."
         except (RuntimeError, OSError, ValueError) as exc:
             result = "Subagent incomplete: " + str(exc)
+        finally:
+            self.tools.checkpoint_owner = owner
         return result[:24000] + f"\n[Subagent ID: {child.id}; agent: {child.subagent['agent']}]"
 
     def create(self, args, call_id):

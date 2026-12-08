@@ -15,6 +15,7 @@ from .session import Session
 from .tools import Tools
 from .mcp_client import McpClient, configured_servers
 from .subagents import Subagents
+from .checkpoints import rollback_files
 
 
 def positive(value):
@@ -45,6 +46,8 @@ def parser():
                         help="append imported CLI session changes to its desktop source, offline only")
     result.add_argument("--import-desktop-session", metavar="ID", help="import supported context into a new CLI session")
     result.add_argument("--resume", metavar="SESSION_ID")
+    result.add_argument("--list-checkpoints", action="store_true", help="list file tool checkpoints; requires --resume")
+    result.add_argument("--rollback-files", metavar="TOOL_CALL_ID", help="restore file-tool changes from this checkpoint onward; requires --resume")
     result.add_argument("--list-sessions", action="store_true")
     result.add_argument("--yes", action="store_true", help="authorize writes and unsandboxed shell commands")
     result.add_argument("--max-steps", type=positive, default=20)
@@ -120,6 +123,15 @@ def main(argv=None):
         session = Session(args.workspace, args.resume)
         if session.subagent:
             raise ValueError("subagent sessions must be continued with send_to_subagent in their parent session")
+        if args.list_checkpoints or args.rollback_files:
+            if not args.resume or args.prompt or args.import_desktop_session:
+                arguments.error("checkpoint operations require --resume, without prompt or import")
+            if args.list_checkpoints:
+                print(json.dumps([{k: r[k] for k in ("call_id", "path", "status")} for r in session.checkpoints]))
+            else:
+                print(json.dumps(rollback_files(session, args.rollback_files,
+                    lambda name, values: approval(name, values, args.yes)), ensure_ascii=False))
+            return 0
         if args.import_desktop_session:
             import_chat(desktop, args.import_desktop_session, session)
         persona = bind_persona(session, desktop, args.persona)
@@ -149,6 +161,7 @@ def main(argv=None):
                                  f"temporarily set {key_name} explicitly")
         extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
+        tools.session = session
         tools.subagents = Subagents(session, provider, tools, args.max_steps)
         if args.mcp:
             mcp = McpClient(configured_servers(desktop, persona), session.workspace, tools.approve,

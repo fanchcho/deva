@@ -38,12 +38,17 @@ def file_lock(path):
 
 
 def atomic_json(path, value):
+    raw = json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8")
+    atomic_bytes(path, raw, 0o600)
+    return raw
+
+
+def atomic_bytes(path, raw, mode=0o600):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + "." + uuid4().hex + ".tmp")
-    raw = json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8")
     try:
         with temporary.open("xb") as handle:
-            os.chmod(temporary, 0o600)
+            os.chmod(temporary, mode)
             handle.write(raw)
             handle.flush()
             os.fsync(handle.fileno())

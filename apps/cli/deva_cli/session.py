@@ -23,6 +23,7 @@ class Session:
         self.persona = None
         self.subagent = None
         self.context = None
+        self.checkpoints = []
         self._locked = False
         self._revision = read_bytes(self.path)
         if session_id:
@@ -36,6 +37,7 @@ class Session:
             self.persona = data.get("persona")
             self.subagent = data.get("subagent")
             self.context = data.get("context")
+            self.checkpoints = data.get("checkpoints", [])
             if not isinstance(self.messages, list):
                 raise ValueError("invalid session messages")
             self.repair_pending()
@@ -78,4 +80,4 @@ class Session:
         self._revision = atomic_json(self.path, {
             "version": 1, "workspace": str(self.workspace), "messages": self.messages,
             "desktop_origin": self.desktop_origin, "persona": self.persona, "subagent": self.subagent,
-            "context": self.context})
+            "context": self.context, "checkpoints": self.checkpoints})

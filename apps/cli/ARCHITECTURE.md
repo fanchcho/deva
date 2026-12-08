@@ -44,6 +44,7 @@ flowchart TD
 | `desktop.py` | 模型配置、会话列表、受限导入、压缩视图 | `model-resolve.ts`、`model-view.ts` |
 | `extensions.py` | 按角色筛选自定义技能、全局/角色/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
 | `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
+| `checkpoints.py` | 文件写入前日志、冲突检查、可重试的文件回滚 | `checkpoints.ts` 的文件恢复子集 |
 | `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | 存储并发基础，桌面尚未共用锁协议 |
 | `memory_write.py` | 桌面 v2 记忆写入、更新、删除及配额校验 | `memory.ts`，不含自动归纳 |
 | `subagents.py` | 内置子智能体类型、独立/fork 历史、工具收窄和持久续聊 | `subagents.ts`、`subagent-run.ts` 的前台执行子集 |
@@ -180,3 +181,11 @@ Provider.complete 接受可选增量回调，发送 stream:true。streaming.py �
 context.py 在每个模型步骤前估算系统提示、活动历史及工具表占用；显式预算超限时按完整工具批次选择边界。分块摘要把历史编码成数据交给同一 Provider，无工具、非流式请求。新的 context 记录保存 through、summary、prefix_digest；messages 完整保留，下一次模型调用使用摘要和边界后历史。若当前用户请求被折叠，仍以原文附上。摘要未通过大小和结果检查不会替换旧视图；活动工具表或单条记录超限会报错。
 
 这不是精确 token 计数器，也没有实现服务商上下文超限重试。摘要是一种有损模型视图，但完整记录与桌面追加同步基线不受改写。fork 继承父会话活动视图。test_streaming.py 用真实 HTTP/SSE 夹具验证提前输出、碎片参数、签名、原生状态、断流和不重复打印；test_context.py 验证分块预算、工具批次边界、恢复、历史保留、摘要失败和过期检测。
+
+## 13. 文件修改日志与回滚
+
+CLI 创建 Tools 时绑定主 Session。write_file/edit_file 已批准且内容变化时，checkpoints.py 保存 before 的 base64、before_hash、after_hash、mode、call_id 和 pending 状态，再原子替换文件，最后保存 written。子智能体的调用使用父级派发 ID 归属，仍写主会话检查点。文件工具不允许改写 CLI 自身的数据目录。
+
+回滚先持有会话锁，按指定调用及后续记录聚合同一路径：最早 before 是目标，最后 after_hash 是当前状态基线。预检所有文件并请求用户批准，再复检磁盘，持久保存 rollback_pending 意图，逐个恢复并标记 restored。进程中断后允许磁盘匹配日志中目标状态以完成恢复；第三种状态报冲突。此设计可重试，不是多个文件之间的原子事务，也不能阻止不参与锁的外部编辑器在检查后改动。
+
+只支持文件工具修改，不覆盖命令、远程工具、记忆或桌面检查点。完整历史继续保留，回滚完成后追加一条文件状态通知。单文件备份限制 5 MiB；当前内联保存备份，不做内容寻址去重和 GC。test_checkpoints.py 覆盖重复写入、新文件删除、权限、拒绝与冲突、链接、备份损坏、写后崩溃、回滚后崩溃及无需模型的 CLI 入口。
