@@ -7,6 +7,7 @@ import sys
 
 from .agent import run_turn
 from .desktop import Desktop, import_chat
+from .extensions import Extensions
 from .provider import Provider
 from .session import Session
 from .tools import Tools
@@ -96,7 +97,8 @@ def main(argv=None):
             if secrets_path.exists() and desktop.read("secrets.json").get(selected["provider_id"]):
                 raise ValueError("desktop encrypted credential requires a native credential adapter; "
                                  f"temporarily set {key_name} explicitly")
-        tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout)
+        extensions = Extensions(desktop, session.workspace) if desktop else None
+        tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         print(f"Session: {session.id}", file=sys.stderr)
         if args.prompt is not None or not sys.stdin.isatty():
             prompt = args.prompt if args.prompt is not None else sys.stdin.read()

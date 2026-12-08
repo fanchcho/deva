@@ -1,7 +1,6 @@
 """Model -> tools -> results loop, independent of Electron and Node."""
 import subprocess
 
-from .tools import SPECS
 
 
 def run_turn(session, provider, tools, prompt, emit, max_steps=20):
@@ -16,9 +15,11 @@ def run_turn(session, provider, tools, prompt, emit, max_steps=20):
     if instructions.is_file() and instructions.resolve().is_relative_to(session.workspace):
         system["content"] += "\nWorkspace instructions:\n" + instructions.read_text(encoding="utf-8")
     try:
+        if tools.extensions:
+            system["content"] += tools.extensions.context()
         for _ in range(max_steps):
             session.save()
-            message = provider.complete([system, *session.messages], SPECS)
+            message = provider.complete([system, *session.messages], tools.specs())
             session.messages.append(message)
             session.save()
             if message.get("content"):
@@ -30,7 +31,7 @@ def run_turn(session, provider, tools, prompt, emit, max_steps=20):
                 try:
                     result = tools.execute(call["function"]["name"], call["function"]["arguments"])
                 except subprocess.TimeoutExpired:
-                    result = "Command timed out and was terminated; inspect any partial changes."
+                    result = "Tool execution timed out and was terminated; inspect any partial changes."
                 session.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 session.save()
         raise RuntimeError(f"stopped after {max_steps} model steps; task may be incomplete")

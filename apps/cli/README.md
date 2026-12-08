@@ -3,6 +3,8 @@
 独立 Python Agent 首版，Python 3.11+，运行时无第三方依赖，不需要 Electron、Node 或已运行的 Deva 服务。
 沿用桌面版的模型 → 工具 → 结果回灌流程及工具名称，独立保存 CLI 会话。
 
+框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），其余当前功能使用 Python 标准库。
+
 ## 直接运行
 
 在仓库根目录执行（模型名称替换成服务商实际提供且支持工具调用的模型）：
@@ -69,7 +71,8 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 ## 首版能力与边界
 
 - OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，当前使用非流式响应。
-- `read_file`、`list_dir`、`write_file`、`edit_file`、`run_command`；工具返回文本最多 24,000 字符。
+- `read_file`、`list_dir`、`write_file`、`edit_file`、`run_command`、`glob`、`grep`；工具返回文本最多 24,000 字符。grep 使用 ripgrep 正则，语法和非法表达式处理与桌面不完全一致。
+- 指定桌面目录时提供 `skill` 和 `memory_read`：发现已启用且没有角色限制的自定义技能，按需加载正文；读取全局/当前项目记忆。技能加载后可只读访问其资源目录。尚不支持内置元技能、角色记忆、记忆写入及 `/技能名` 展开。
 - 文件工具拒绝越出 workspace 的路径（包括符号链接）。Shell 命令以 workspace 为工作目录，**不是沙箱**；批准后可访问进程拥有权限的资源。命令输出当前在内存中收集，避免运行无限输出的命令。
 - 默认逐次确认写入和命令；非交互输入默认拒绝这些操作，`--yes` 显式授权。
 - 自动读取 workspace 根目录 `AGENTS.md`；子目录规则需 Agent 按任务读取。
@@ -78,7 +81,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容、系统凭据解密、流式输出、模型专属思考参数、MCP、Skills、记忆管理、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
+尚未迁移：完整桌面数据双向兼容、系统凭据解密、流式输出、模型专属思考参数、MCP、完整技能管理、角色及记忆写入/归纳、子智能体、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
 
 ## 验证
 

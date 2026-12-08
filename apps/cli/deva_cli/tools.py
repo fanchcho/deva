@@ -3,6 +3,7 @@ import json
 import os
 import signal
 import subprocess
+from .search import search
 
 
 DEFINITIONS = {
@@ -19,19 +20,44 @@ SPECS = [{"type": "function", "function": {"name": name, "description": desc,
                          "required": list(params), "additionalProperties": False}}}
          for name, (desc, params) in DEFINITIONS.items()]
 
+EXTRA = {
+    "glob": ("Find workspace files with glob patterns; requires rg.",
+             {"pattern": {"type": "string"}, "path": {"type": "string"}}, ["pattern"]),
+    "grep": ("Search workspace text using ripgrep regular expressions; requires rg.",
+             {"pattern": {"type": "string"}, "path": {"type": "string"},
+              "glob": {"type": "string"}, "ignore_case": {"type": "boolean"}}, ["pattern"]),
+    "skill": ("Load an enabled desktop custom skill by name or folder ID.",
+              {"name": {"type": "string"}}, ["name"]),
+    "memory_read": ("Read global/project memory index, or full entries by IDs.",
+                    {"ids": {"type": "array", "items": {"type": "string"}}}, []),
+}
+
 
 class Tools:
-    def __init__(self, workspace, approve, command_timeout=60):
+    def __init__(self, workspace, approve, command_timeout=60, extensions=None):
         self.workspace, self.approve, self.command_timeout = workspace, approve, command_timeout
+        self.extensions = extensions
 
-    def path(self, value):
+    def specs(self):
+        return SPECS + [{"type": "function", "function": {"name": name, "description": desc,
+                        "parameters": {"type": "object", "properties": properties,
+                                       "required": required, "additionalProperties": False}}}
+                       for name, (desc, properties, required) in EXTRA.items()
+                       if name in ("glob", "grep") or self.extensions]
+
+    def path(self, value, read=False):
         path = (self.workspace / value).resolve()
+        if read and self.extensions and any(path.is_relative_to(root) for root in self.extensions.read_roots):
+            return path
         if not path.is_relative_to(self.workspace):
             raise ValueError("path is outside workspace")
         return path
 
     def execute(self, name, arguments):
         try:
+            if name in EXTRA:
+                result = self.execute_extra(name, arguments)
+                return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
             if name not in DEFINITIONS:
                 raise ValueError("unknown tool: " + name)
             args = json.loads(arguments)
@@ -49,7 +75,7 @@ class Tools:
     def dispatch(self, name, args):
         if name == "run_command":
             return self.command(args["command"])
-        path = self.path(args["path"])
+        path = self.path(args["path"], read=name in ("read_file", "list_dir"))
         if name == "list_dir":
             return "\n".join(p.name + ("/" if p.is_dir() else "") for p in sorted(path.iterdir()))
         if name == "read_file":
@@ -66,6 +92,25 @@ class Tools:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         return "Saved " + str(path.relative_to(self.workspace))
+
+    def execute_extra(self, name, arguments):
+        args = json.loads(arguments)
+        _, properties, required = EXTRA[name]
+        if not isinstance(args, dict) or set(args) - set(properties) or not set(required) <= set(args):
+            raise ValueError("arguments must match the tool schema")
+        for key, value in args.items():
+            kind = properties[key]["type"]
+            if ((kind == "string" and not isinstance(value, str))
+                    or (kind == "boolean" and not isinstance(value, bool))
+                    or (kind == "array" and (not isinstance(value, list) or any(not isinstance(v, str) for v in value)))):
+                raise ValueError("invalid argument type: " + key)
+        if name in ("glob", "grep"):
+            return search(self.workspace, name, args)
+        if not self.extensions:
+            raise ValueError("desktop extensions require --deva-home")
+        if name == "skill":
+            return self.extensions.load_skill(args["name"])
+        return self.extensions.memory_read(args.get("ids"))
 
     def command(self, command):
         process = subprocess.Popen(command, shell=True, cwd=self.workspace,

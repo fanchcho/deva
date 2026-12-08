@@ -1,0 +1,124 @@
+# Python CLI 框架解析
+
+本文描述当前实际实现。目标是在独立 Python 运行时中迁移桌面 Agent 的能力，并逐步兼容配置和数据；当前仍是部分迁移，不能作为桌面版的完整替代。
+
+## 1. 技术选型与运行边界
+
+主程序使用 Python 3.11+ 标准库，入口是 `python -m deva_cli` 或安装后的 `deva`。没有引入 Agent SDK，也不通过 Node/Electron 代理执行桌面业务。模型通信使用 `urllib`，会话使用 JSON 文件，命令执行使用 `subprocess`。新增 `glob` 和 `grep` 使用系统 `rg` 可执行文件；缺少它时返回工具错误。
+
+这意味着桌面 TypeScript 逻辑不会自动变成 Python 能力。每项功能都需要迁移协议、运行行为、状态存储和测试。名称相同只表示入口对应，不代表参数与副作用完全一致。
+
+## 2. 模块与依赖方向
+
+```mermaid
+flowchart TD
+    Entry[__main__.py / deva] --> CLI[cli.py 参数与终端交互]
+    CLI --> Desktop[desktop.py 桌面只读适配]
+    CLI --> Session[session.py CLI 会话]
+    CLI --> Agent[agent.py 回合循环]
+    CLI --> Extensions[extensions.py 技能与记忆读取]
+    Agent --> Provider[provider.py HTTP 与响应校验]
+    Provider --> Protocols[protocols.py 三种协议映射]
+    Agent --> Tools[tools.py 工具目录与执行]
+    Tools --> Search[search.py ripgrep 检索]
+    Tools --> Extensions
+    Agent --> Session
+```
+
+| 文件 | 责任 | 对应桌面模块 |
+| --- | --- | --- |
+| `cli.py` | 配置优先级、单次与交互入口、操作批准、退出码 | 外壳、配置、部分 IPC 调用方 |
+| `agent.py` | 系统提示、循环、工具结果回灌、逐步保存 | `agent-loop.ts`、部分 `chat-turns.ts` |
+| `provider.py` | HTTP、鉴权、超时、统一响应校验 | providers 入口与请求层 |
+| `protocols.py` | Chat Completions、Messages、Responses 请求与响应转换 | 三个桌面 provider 适配器 |
+| `tools.py` | 工具 schema、参数检查、授权和分派 | `tool-catalog.ts`、`tools.ts` |
+| `search.py` | 工作区搜索、排除目录、执行超时 | 桌面 glob/grep 实现的部分行为 |
+| `session.py` | CLI 历史、原子保存、中断修复 | `chat-store.ts` 的部分职责，格式不同 |
+| `desktop.py` | 模型配置、会话列表、受限导入、压缩视图 | `model-resolve.ts`、`model-view.ts` |
+| `extensions.py` | 自定义技能、全局/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
+
+## 3. 一次任务如何执行
+
+1. `cli.main()` 解析参数，确定工作区、CLI 会话、模型协议与地址，创建 `Provider` 和 `Tools`。
+2. 有 `--deva-home` 时建立桌面只读适配和扩展读取器；有导入参数时把支持的桌面模型上下文转换为新 CLI 历史。
+3. `run_turn()` 追加用户消息，构建系统提示，读取工作区根 `AGENTS.md`。扩展启用时加入技能摘要与记忆索引。
+4. 保存会话，然后向模型发送系统消息、历史和当前工具 schema。
+5. 收到响应后先验证，再保存 assistant 消息。只有完整且通过验证的工具调用才进入执行阶段。
+6. 有文本则输出到 stdout；有工具则按顺序验证参数、确认必要操作、执行，并逐个保存 tool 结果。
+7. 将结果加入历史继续请求；模型不再调用工具时结束。达到 `max_steps` 时抛出错误并保存状态。
+8. 退出循环的 `finally` 修复悬空工具调用并保存。修复记录“结果未知”，不自动重放已经可能产生副作用的命令。
+
+当前工具顺序执行，没有迁移桌面的只读并行调度、后台任务通知插入或子智能体派发。
+
+## 4. 内部消息与三种协议
+
+CLI 的通用消息结构接近 Chat Completions：`role`、`content`、`tool_calls`、`tool_call_id`。这与桌面 `Message[]` 的内容块结构不同，桌面工具结果放在 `user.content[]` 中。
+
+- **Chat Completions**：通用结构直接映射到 `messages`，去除 CLI 私有 `_native` 字段。
+- **Anthropic Messages**：系统提示放顶层 `system`；工具调用变为 `tool_use`，结果变为 `user` 消息内的 `tool_result`；相邻同角色消息合并。
+- **Responses**：系统提示放 `instructions`；历史映射到 `input`；函数结果为 `function_call_output`，通过 `call_id` 关联。
+
+Anthropic 返回的内容块和 Responses 返回的 output 项分别存入 assistant 消息的 `_native`。同协议后续请求优先回传它们，保留思考签名或推理状态。切换协议时只能使用通用文本与工具历史，不保证原思考状态可迁移。
+
+目前三种协议均非流式。没有迁移模型专属思考参数、自动重连、上下文溢出压缩、缓存用量统计或服务商特殊请求行为。检测到截断、未完成响应或重复工具 ID 时终止本轮，不执行其中的工具。
+
+## 5. 配置解析与密钥
+
+桌面数据目录必须显式提供 `--deva-home` 或 `DEVA_HOME`，当前不会自动搜索用户目录。
+
+- 显式 `--model` 或 `DEVA_MODEL` 使用独立模型模式。
+- 否则从桌面配置解析 `--desktop-model`、导入来源模型引用或 `models.activeModelId`。
+- 服务商读取 `adapter`、`apiHost` 和自定义请求头；模型读取 `maxOutput`。HTTP 鉴权头和网络栈保留头不能通过自定义头覆盖。
+- `--max-output` 覆盖模型输出上限；Anthropic 缺省为 8192。
+- OpenAI/Responses 使用 `OPENAI_API_KEY`，Anthropic 使用 `ANTHROPIC_API_KEY`。
+
+Electron `safeStorage` 加密密钥目前不能由 CLI 解密。检测到桌面已存密文且没有对应环境密钥时会报错，不会发送密文，也不修改密钥库。完整凭据兼容需要按操作系统实现并验证，不能用更改加密格式来绕过。
+
+## 6. 数据保存与兼容边界
+
+CLI 会话位于工作区 `.deva/cli/sessions/<id>.json`，包含：
+
+```json
+{
+  "version": 1,
+  "workspace": "/absolute/workspace",
+  "messages": [],
+  "desktop_origin": null
+}
+```
+
+导入时 `desktop_origin` 记录来源目录、桌面会话 ID 和模型引用。保存采用目标同目录的临时文件、flush/fsync、原子替换。当前不提供多进程会话锁，同一 CLI 会话应仅由一个进程操作。
+
+桌面会话位于 `<DEVA_HOME>/data/chats/`，有 `_index.json`、压缩历史 JSONL、媒体引用及各种展示/业务边车。CLI 目前只读取支持的活动模型上下文并转换成新会话，**不直接续写桌面会话**。原边车与归档留在原文件中，不表示它们已经迁移。
+
+有角色/成员上下文、媒体或签名工具历史时受限导入会报错。双向存储的后续实现必须同时处理索引、未知字段保留、媒体、压缩边界、锁与桌面重新打开后的行为。
+
+## 7. 技能和记忆如何接入
+
+技能读取 `<DEVA_HOME>/skills/<id>/SKILL.md`，遵循 `config.skills.enabled`。角色系统尚未迁移，因此所有显式配置 `skills.roles[id]` 数组的技能均不向 CLI 暴露。桌面内置创建类元技能也暂不提供。
+
+常驻上下文只包含 ID、名称、描述。模型调用 `skill` 时按名称或 ID 加载正文，并获知资源目录。加载成功后，`read_file` 和 `list_dir` 可读取该技能目录；写文件的边界仍是工作区。符号链接解析后仍必须落在允许的读取根内。新进程恢复时应再次加载技能以建立资源读取范围。
+
+frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进列表和单层映射。不是完整 YAML 解析器。`allowed-tools` 当前随技能返回作为提示，不改变权限；`/技能名` 自动展开尚未实现。
+
+记忆读取 `memory.json` 和 `projects/<key>/memory.json`。项目 key 与桌面相同：工作区 realpath、去末尾分隔符、Windows/macOS 转小写，SHA-1 前 24 位。`memory_read` 不带 IDs 返回索引，feedback 条目附正文；带 IDs 返回所选完整条目。
+
+当前不读取角色记忆，不写入或删除记忆，不触发归纳；旧版 content-only 格式需要先由桌面迁移，CLI 不静默改写源文件。
+
+## 8. 工具权限和搜索差异
+
+- 文件路径解析后检查工作区范围；技能资源仅增加只读范围。
+- 写入、编辑和命令执行需要批准；`--yes` 显式放行，非交互输入未授权时拒绝。
+- Shell 只设置 cwd，**不是操作系统沙箱**。权限仍取决于启动 CLI 的账户。
+- `glob`、`grep` 用参数数组调用 `rg`，不拼接 shell；不跟随遍历中的符号链接，显式搜索根需要通过范围检查。
+- 搜索排除 `.git`、`node_modules`、`dist`、`.deva`，并采用 ripgrep 的忽略文件规则。glob 支持花括号分支并按修改时间倒序。
+- grep 采用 ripgrep 正则语法，与桌面 JavaScript 正则不完全一致；非法正则返回错误，不做桌面的字面量回退。
+- 搜索有 30 秒超时；grep 单文件上限 2 MB、每文件最多 200 条匹配。输出经工具层截断。命令和搜索当前先在内存收集输出，超大量结果仍需改进。
+
+## 9. 验证方法与后续迁移
+
+`tests/test_cli.py` 覆盖基础执行与恢复；`test_desktop.py` 覆盖配置与受限导入；`test_protocols.py` 通过本地 HTTP 夹具检查协议回灌与原生状态；`test_extensions.py` 覆盖技能权限、记忆范围、检索和扩展工具闭环。测试只在仓库 `out/agent-tmp/python-cli/` 生成临时夹具，不访问真实用户数据。
+
+这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、多进程并发和桌面/CLI 双向打开仍需要专项验证。
+
+剩余迁移按依赖推进：统一桌面存储及锁 → 角色与记忆写入 → MCP/工具发现 → 子智能体与成员 → 流式与上下文治理 → 检查点和回滚 → 浏览器、附件、定时任务与终端交互替代。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
