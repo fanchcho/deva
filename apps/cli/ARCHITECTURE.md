@@ -44,6 +44,7 @@ flowchart TD
 | `desktop.py` | 模型配置、会话列表、受限导入、压缩视图 | `model-resolve.ts`、`model-view.ts` |
 | `extensions.py` | 按角色筛选自定义技能、全局/角色/项目记忆只读访问 | `skills.ts`、`frontmatter.ts`、`memory.ts` 的部分行为 |
 | `personas.py` | 角色列表、会话身份绑定、角色模型选择 | `personas.ts`、`model-resolve.ts` 的部分行为 |
+| `schedule.py` / `tasks.py` | cron/时区、离线到期任务执行、运行日志和任务会话回写 | `schedule.ts`、`scheduler.ts`、`tasks.ts` 的执行子集 |
 | `attachments.py` | 工作区附件、桌面媒体引用校验和三协议内容映射 | `attachments.ts`、`media-store.ts` 的用户附件子集 |
 | `checkpoints.py` | 文件写入前日志、冲突检查、可重试的文件回滚 | `checkpoints.ts` 的文件恢复子集 |
 | `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | 存储并发基础，桌面尚未共用锁协议 |
@@ -198,3 +199,11 @@ CLI 创建 Tools 时绑定主 Session。write_file/edit_file 已批准且内容�
 协议转换由 attachments.wire_content 处理：Chat Completions 映射 image_url，Anthropic 映射 base64 source，Responses 映射 input_image/input_file。Chat Completions 的 PDF 无原生通道，CLI 明确拒绝。导入桌面 blob 时注意其 hash 实际取自 base64 字符串，而非原始文件字节；验证后在 CLI 内联存储，源媒体不修改。追加同步接受相同的用户内容块，原数据和原 blob 引用保持不变。
 
 当前不支持工具结果图片、音视频、缩放/OCR 和外置媒体去重回收。近似上下文估算会把 base64 计入预算，大媒体可能超过显式预算而报错，不自动丢弃。test_attachments.py 验证 CLI 请求到达模型、三协议结构、PDF 闸门、桌面媒体导入/恢复/追加往返、大小/路径/损坏检查。
+
+## 15. 离线任务调度
+
+schedule.py 按桌面五段 cron 语法、dom/dow OR 规则、UTC 分钟扫描及 DST 缺口处理求 next_run，once 使用桌面两次偏移修正。测试直接调用真实 schedule.ts 比较夏令时、闰年与墙钟结果。不同系统时区数据库版本仍可能产生差异。
+
+tasks.run_due 在 tasks.json 上持有进程锁，检查 active 和到期时间，先持久写 _cliRun 意图，再执行一次；进程中断后拒绝重放不确定任务。每次写入前比较磁盘快照，保存未知字段、最近 50 条 runs、错误次数和下一触发时间。已启用决策门或 ownerSessionId 的任务不执行，直到相应桌面机制迁移。
+
+run_task_cli 复用正常 CLI 模型与工具循环，沿用任务授权，禁用无人值守记忆写入；绑定 task sessionId 的独立 CLI 会话，前后通过离线同步检查和回写桌面源。任务会话缺失时先创建桌面空记录。该入口单次扫描，可接外部定时器；未安装常驻服务，不迁移桌面通知、创建编辑和主角色交接。test_tasks.py 验证真实桌面日程对照、追赶去重、错误暂停、一次性完成、未完成运行保护、锁互斥和 CLI 回写闭环。

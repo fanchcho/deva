@@ -44,6 +44,8 @@ def parser():
     result.add_argument("--desktop-write-offline", action="store_true",
                         help="enable approved memory writes; asserts desktop and other non-CLI writers are stopped")
     result.add_argument("--list-desktop-sessions", action="store_true")
+    result.add_argument("--list-tasks", action="store_true", help="list desktop scheduled tasks")
+    result.add_argument("--run-due-tasks", action="store_true", help="run one offline pass of due desktop tasks; requires --yes")
     result.add_argument("--sync-desktop-session", metavar="CLI_SESSION_ID",
                         help="append imported CLI session changes to its desktop source, offline only")
     result.add_argument("--import-desktop-session", metavar="ID", help="import supported context into a new CLI session")
@@ -88,9 +90,12 @@ class TerminalOutput:
             self.pending = False
 
 
-def main(argv=None):
+def main(argv=None, unattended=False):
     arguments = parser()
     args = arguments.parse_args(argv)
+    if unattended:
+        # Scheduled authorization selects the model; ambient interactive overrides must not change it.
+        args.model, args.base_url = None, None
     mcp = None
     output = TerminalOutput()
     try:
@@ -106,8 +111,20 @@ def main(argv=None):
             arguments.error("--import-desktop-session and --resume are mutually exclusive")
         desktop = Desktop(args.deva_home) if args.deva_home else None
         if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model
-                or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session or args.mcp) and not desktop:
+                or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session or args.mcp
+                or args.list_tasks or args.run_due_tasks) and not desktop:
             arguments.error("desktop operations require --deva-home or DEVA_HOME")
+        if args.list_tasks or args.run_due_tasks:
+            from .tasks import read_tasks, run_due, run_task_cli
+            if args.prompt or args.resume or args.import_desktop_session or args.attach:
+                arguments.error("task operations are separate from prompt, resume, import and attachments")
+            if args.list_tasks:
+                print(json.dumps(read_tasks(desktop)["tasks"], ensure_ascii=False))
+                return 0
+            results = run_due(desktop, lambda task: run_task_cli(task, desktop, args),
+                              args.desktop_write_offline, args.yes)
+            print(json.dumps(results, ensure_ascii=False))
+            return 1 if any(r["status"] in ("error", "unsupported", "aborted") for r in results) else 0
         if args.list_personas:
             for record in list_personas(desktop):
                 print(json.dumps({k: v for k, v in record.items() if k != "prompt"}, ensure_ascii=False))
@@ -161,7 +178,7 @@ def main(argv=None):
             if secrets_path.exists() and desktop.read("secrets.json").get(selected["provider_id"]):
                 raise ValueError("desktop encrypted credential requires a native credential adapter; "
                                  f"temporarily set {key_name} explicitly")
-        extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline) if desktop else None
+        extensions = Extensions(desktop, session.workspace, persona, args.desktop_write_offline and not unattended) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         tools.session = session
         tools.subagents = Subagents(session, provider, tools, args.max_steps)
