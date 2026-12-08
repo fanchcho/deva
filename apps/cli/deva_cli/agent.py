@@ -1,0 +1,39 @@
+"""Model -> tools -> results loop, independent of Electron and Node."""
+import subprocess
+
+from .tools import SPECS
+
+
+def run_turn(session, provider, tools, prompt, emit, max_steps=20):
+    session.messages.append({"role": "user", "content": prompt})
+    system = {"role": "system", "content": (
+        "You are Deva, a coding assistant. Use tools to inspect before editing. "
+        "Work only in the workspace: " + str(session.workspace) + ". "
+        "Honor workspace AGENTS.md instructions. Never claim actions without tool evidence. "
+        "Read/write tools are workspace scoped; shell execution is not sandboxed. "
+        "Respect denied tools and report incomplete work honestly.")}
+    instructions = session.workspace / "AGENTS.md"
+    if instructions.is_file() and instructions.resolve().is_relative_to(session.workspace):
+        system["content"] += "\nWorkspace instructions:\n" + instructions.read_text(encoding="utf-8")
+    try:
+        for _ in range(max_steps):
+            session.save()
+            message = provider.complete([system, *session.messages], SPECS)
+            session.messages.append(message)
+            session.save()
+            if message.get("content"):
+                emit(message["content"])
+            calls = message.get("tool_calls") or []
+            if not calls:
+                return
+            for call in calls:
+                try:
+                    result = tools.execute(call["function"]["name"], call["function"]["arguments"])
+                except subprocess.TimeoutExpired:
+                    result = "Command timed out and was terminated; inspect any partial changes."
+                session.messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+                session.save()
+        raise RuntimeError(f"stopped after {max_steps} model steps; task may be incomplete")
+    finally:
+        session.repair_pending()
+        session.save()
