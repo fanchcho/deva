@@ -6,15 +6,16 @@ from urllib.request import Request, urlopen
 
 
 class Provider:
-    def __init__(self, base_url, model, api_key="", timeout=120):
+    def __init__(self, base_url, model, api_key="", timeout=120, headers=None):
         if urlsplit(base_url).scheme not in ("http", "https"):
             raise ValueError("base URL must use http or https")
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model, self.api_key, self.timeout = model, api_key, timeout
+        self.headers = headers or {}
 
     def complete(self, messages, specs):
         body = {"model": self.model, "messages": messages, "tools": specs, "stream": False}
-        headers = {"Content-Type": "application/json"}
+        headers = {**self.headers, "Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = "Bearer " + self.api_key
         request = Request(self.url, data=json.dumps(body).encode(), headers=headers)

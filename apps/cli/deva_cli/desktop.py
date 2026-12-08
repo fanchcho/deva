@@ -1,0 +1,141 @@
+"""Read desktop configuration and import supported model context without changing it."""
+import json
+from pathlib import Path
+import re
+
+RESERVED = {"authorization", "x-api-key", "content-type", "content-length",
+            "host", "connection", "transfer-encoding"}
+
+
+def headers(raw):
+    result = {}
+    for key, value in (raw.items() if isinstance(raw, dict) else []):
+        if not isinstance(value, str):
+            continue
+        key, value = key.strip().lower(), value.strip()
+        if (not key or not value or key in RESERVED
+                or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+", key)
+                or not re.fullmatch(r"[\t\x20-\x7e]*", value)):
+            continue
+        if key not in result and len(result) == 32:
+            break
+        result[key] = value
+    return result
+
+
+class Desktop:
+    def __init__(self, home):
+        self.home = Path(home).resolve(strict=True)
+
+    def read(self, relative):
+        path = (self.home / relative).resolve(strict=True)
+        if not path.is_relative_to(self.home):
+            raise ValueError("desktop data path escapes DEVA_HOME")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def model(self, ref=None):
+        models = self.read("config.json").get("models", {})
+        reference = ref or models.get("activeModelId", "")
+        pid, separator, mid = reference.partition(":")
+        if not separator:
+            raise ValueError("desktop has no valid default model reference")
+        pid, mid = pid.strip(), mid.strip()
+        for provider in models.get("providers", []):
+            if provider.get("id") != pid:
+                continue
+            if not any(m.get("id") == mid for m in provider.get("models", [])):
+                break
+            adapter = provider.get("adapter", "anthropic")
+            if adapter != "openai":
+                raise ValueError(f"desktop adapter {adapter!r} is not yet supported by Python CLI")
+            return {"model": mid, "base_url": provider["apiHost"], "provider_id": pid,
+                    "headers": headers(provider.get("headers"))}
+        raise ValueError("desktop model reference not found: " + reference)
+
+    def chat(self, ident):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", ident):
+            raise ValueError("invalid desktop session ID")
+        data = self.read(Path("data/chats") / (ident + ".json"))
+        if data.get("id") != ident or not isinstance(data.get("messages"), list):
+            raise ValueError("invalid desktop session")
+        return data
+
+    def sessions(self):
+        directory = (self.home / "data/chats").resolve()
+        if not directory.is_relative_to(self.home):
+            raise ValueError("desktop chat directory escapes DEVA_HOME")
+        for path in sorted(directory.glob("*.json")):
+            if path.name == "_index.json":
+                continue
+            data = self.chat(path.stem)
+            yield {key: data.get(key) for key in ("id", "title", "focusRoot", "model", "updatedAt")}
+
+
+def active_messages(messages):
+    """Match desktop model-view.ts, including compaction within a turn."""
+    def summary(message):
+        return (message["role"] == "user" and isinstance(message["content"], str)
+                and message["content"].startswith("⟦deva:compaction⟧"))
+
+    def genuine(message):
+        content = message["content"]
+        return message["role"] == "user" and (
+            not content.startswith(("⟦deva:compaction⟧", "⟦deva:auto⟧")) if isinstance(content, str)
+            else not any(part["type"] == "tool_result" for part in content))
+
+    for index in range(len(messages) - 1, -1, -1):
+        if not summary(messages[index]):
+            continue
+        tail = messages[index:]
+        if index + 1 < len(messages) and not genuine(messages[index + 1]):
+            for previous in reversed(messages[:index]):
+                if genuine(previous):
+                    return [previous, *tail]
+        return tail
+    return messages
+
+
+def convert_messages(messages):
+    """Convert text/tool history. Reject unsupported blocks rather than omit them."""
+    result = []
+    for message in active_messages(messages):
+        role, content = message["role"], message["content"]
+        if role not in ("assistant", "user"):
+            raise ValueError("unsupported desktop message role: " + role)
+        if isinstance(content, str):
+            result.append({"role": role, "content": content})
+            continue
+        texts, calls, outputs = [], [], []
+        for part in content:
+            kind = part["type"]
+            if kind == "text":
+                texts.append(part["text"])
+            elif kind == "tool_use" and role == "assistant":
+                if part.get("signature"):
+                    raise ValueError("signed tool history is not yet supported")
+                calls.append({"type": "function", "id": part["id"], "function": {
+                    "name": part["name"], "arguments": json.dumps(part["input"], ensure_ascii=False)}})
+            elif kind == "tool_result" and role == "user" and not part.get("images"):
+                outputs.append({"role": "tool", "tool_call_id": part["toolUseId"], "content": part["content"]})
+            else:
+                raise ValueError(f"desktop content {kind!r} is not yet supported; source was not modified")
+        result.extend(outputs)
+        if texts or calls:
+            converted = {"role": role, "content": "\n".join(texts) or None}
+            if calls:
+                converted["tool_calls"] = calls
+            result.append(converted)
+    return result
+
+
+def import_chat(desktop, ident, session):
+    data = desktop.chat(ident)
+    if data.get("focusRoot") and Path(data["focusRoot"]).resolve() != session.workspace:
+        raise ValueError("desktop session workspace differs; pass its focusRoot as --workspace")
+    if data.get("personaId") or data.get("members") or data.get("parentId"):
+        raise ValueError("desktop role/member context is not yet supported")
+    # Desktop saves the active model prefix in messages even when older display history is split.
+    session.messages = convert_messages(data["messages"])
+    session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model")}
+    session.repair_pending()
+    return data.get("model")
