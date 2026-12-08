@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import stat
+import time
 
 from .storage import atomic_bytes, read_bytes
 
@@ -37,7 +38,8 @@ def write_file(session, path, content, call_id):
     mode = stat.S_IMODE(path.stat().st_mode) if before is not None else 0o600
     record = {"call_id": call_id, "path": relative, "before":
               base64.b64encode(before).decode() if before is not None else None,
-              "before_hash": digest(before), "after_hash": digest(after), "mode": mode, "status": "pending"}
+              "before_hash": digest(before), "after_hash": digest(after), "mode": mode, "status": "pending",
+              "at": time.time_ns()}
     session.checkpoints.append(record)
     session.save()  # Persist intent before the file side effect.
     checked_path(session, relative)

@@ -4,7 +4,7 @@
 
 ## 1. 技术选型与运行边界
 
-主程序使用 Python 3.11+ 标准库，入口是 `python -m deva_cli` 或安装后的 `deva`。没有引入 Agent SDK，也不通过 Node/Electron 代理执行桌面业务。模型通信使用 `urllib`，会话使用 JSON 文件，命令执行使用 `subprocess`。新增 `glob` 和 `grep` 使用系统 `rg` 可执行文件；缺少它时返回工具错误。
+主程序使用 Python 3.11+ 标准库，入口是 `python -m deva_cli` 或安装后的 `deva`。没有引入 Agent SDK，模型与工具执行不依赖 Node/Electron；在线数据模式通过桌面本地存储接口保持缓存一致。模型通信使用 `urllib`，会话使用 JSON 文件，命令执行使用 `subprocess`。新增 `glob` 和 `grep` 使用系统 `rg` 可执行文件；缺少它时返回工具错误。
 
 这意味着桌面 TypeScript 逻辑不会自动变成 Python 能力。每项功能都需要迁移协议、运行行为、状态存储和测试。名称相同只表示入口对应，不代表参数与副作用完全一致。
 
@@ -13,7 +13,7 @@
 ```mermaid
 flowchart TD
     Entry[__main__.py / deva] --> CLI[cli.py 参数与终端交互]
-    CLI --> Desktop[desktop.py 桌面只读适配]
+    CLI --> Desktop[desktop.py / desktop_live.py 数据适配]
     CLI --> Session[session.py CLI 会话]
     CLI --> Agent[agent.py 回合循环]
     CLI --> Extensions[extensions.py 技能与记忆读取]
@@ -24,7 +24,13 @@ flowchart TD
     CLI --> MCP[mcp_client.py MCP 生命周期]
     Tools --> MCP
     Tools --> Subagents[subagents.py 子会话派发与续聊]
-    Subagents --> Agent
+    Subagents --> Jobs[jobs.py 后台调度与审批队列]
+    Jobs --> Agent
+    Tools --> Members[members.py 持久成员]
+    Members --> Jobs
+    CLI --> Exchange[desktop_exchange.py 双向同步]
+    Exchange --> Bridge[cli-bridge.ts 桌面存储与缓存]
+    Desktop --> Credentials[credentials.py 操作系统凭据]
     Tools --> Search[search.py ripgrep 检索]
     Tools --> Extensions
     Agent --> Session
@@ -50,8 +56,13 @@ flowchart TD
 | `checkpoints.py` | 文件写入前日志、冲突检查、可重试的文件回滚 | `checkpoints.ts` 的文件恢复子集 |
 | `storage.py` | 原子 JSON 写入、CLI 写入者间咨询锁 | CLI 细粒度存储锁；跨端使用 data-home-lock |
 | `memory_write.py` | 桌面 v2 记忆写入、更新、删除及配额校验 | `memory.ts`，不含自动归纳 |
-| `subagents.py` | 内置子智能体类型、独立/fork 历史、工具收窄和持久续聊 | `subagents.ts`、`subagent-run.ts` 的前台执行子集 |
+| `subagents.py` | 内置子智能体类型、独立/fork 历史、工具收窄和持久续聊 | `subagents.ts`、`subagent-run.ts` 的前台/后台执行 |
 | `mcp_client.py` | 桌面 MCP 配置过滤、SDK 连接、工具发现和调用 | `mcp-config.ts`、`mcp.ts` 的传输子集 |
+| `credentials.py` | safeStorage 解密、操作系统凭据定位，模型/MCP 共用 | `secrets.ts`、Electron OSCrypt |
+| `desktop_live.py` / `desktop_exchange.py` | 在线/离线双向交换、版本冲突、可恢复导出 | `cli-bridge.ts`、`chat-store.ts` |
+| `jobs.py` / `members.py` | 并发子任务、主线程审批、成员持久状态 | `subagent-run.ts`、`chat-members.ts` |
+| `collaboration_store.py` / `subagent_exchange.py` | 成员关系、桌面子智能体记录与索引双向交换 | `members.ts`、`subagent-store.ts` |
+| `runtime.py` | 每轮配置、角色、凭据、MCP 刷新和同步 | 桌面状态读取入口 |
 | `desktop_sync.py` | 导入来源增量写回、索引更新、冲突检查与中断恢复 | `chat-store.ts` 格式的离线适配 |
 
 ## 3. 一次任务如何执行
@@ -65,7 +76,7 @@ flowchart TD
 7. 将结果加入历史继续请求；模型不再调用工具时结束。达到 `max_steps` 时抛出错误并保存状态。
 8. 退出循环的 `finally` 修复悬空工具调用并保存。修复记录“结果未知”，不自动重放已经可能产生副作用的命令。
 
-当前工具顺序执行，子智能体以前台串行方式派发；没有迁移桌面的只读并行调度和后台任务通知插入。
+主循环工具调用顺序分派；子智能体默认提交到四线程工作池并立即返回 ID，可并行工作。父线程只在完整工具批次之间插入通知；主回合收尾收集任务结果、按需继续汇总。子任务无权从线程直接修改父历史或读取终端输入。
 
 ## 4. 内部消息与三种协议
 
@@ -89,7 +100,7 @@ Anthropic 返回的内容块和 Responses 返回的 output 项分别存入 assis
 - `--max-output` 覆盖模型输出上限；Anthropic 缺省为 8192。
 - OpenAI/Responses 使用 `OPENAI_API_KEY`，Anthropic 使用 `ANTHROPIC_API_KEY`。
 
-Electron `safeStorage` 加密密钥目前不能由 CLI 解密。检测到桌面已存密文且没有对应环境密钥时会报错，不会发送密文，也不修改密钥库。完整凭据兼容需要按操作系统实现并验证，不能用更改加密格式来绕过。
+`credentials.py` 按仓库锁定的 Electron 33.4.11 / Chromium 130 实现 safeStorage 解密。Linux v11 从 Secret Service/KWallet 取应用密码，PBKDF2-HMAC-SHA1(saltysalt,1) 派生 AES-128-CBC 密钥；macOS Keychain 对应迭代 1003；Windows v10 用当前用户 DPAPI 解开 Local State 中的 AES-256-GCM 主密钥。仅解密兼容既有 Linux v10，不创建弱加密凭据。使用可选 cryptography，失败不降级为明文。桌面 ready 后、Linux 改 appName 前记录非敏感定位信息；旧数据可显式指定原 appName/userData。密钥不进入持久 Session 或日志。系统原生授权仍需跨平台实测。
 
 ## 6. 数据保存与兼容边界
 
@@ -115,9 +126,9 @@ CLI 会话位于工作区 `.deva/cli/sessions/<id>.json`，包含：
 
 写源文件前先原子保存 `sync_pending`，其中包含预期写入目标、前后摘要及消息数。中断后若源文件仍为原始摘要则重做目标写入；若已是目标摘要则只补索引。最后更新同步基线并删除 pending。第三种摘要视为冲突，拒绝自动覆盖。该流程可重试，但三个文件不是一个原子事务，必须在桌面退出时执行；桌面内存缓存不接受实时外部刷新。
 
-同步转换 `assistant.tool_calls` 为桌面 `tool_use`，独立 tool 消息变成 user 中的 `tool_result`。检查重复调用 ID、孤立结果及未完成调用。原生推理块、签名工具调用等无法无损映射时拒绝同步；新 CLI 会话创建桌面记录、删除/改写旧轮、双端编辑合并尚未实现。
+同步转换 `assistant.tool_calls` 为桌面 `tool_use`，独立 tool 消息变成 user 中的 `tool_result`。检查重复调用 ID、孤立结果及未完成调用。Gemini thought_signature 对应桌面 signature；其他原生推理数据作为 assistant.cliState 边车保存，附对应正文快照以防桌面改写后重用旧状态。支持新会话导出和反向拉取；删除/改写旧轮、双端编辑合并尚未完成。
 
-单角色会话可导入，同时绑定桌面 personaId；有成员上下文、工具图片/音视频或签名工具历史时受限导入会报错。双向存储的后续实现必须同时处理索引、未知字段保留、工具媒体、压缩边界、锁与桌面重新打开后的行为。
+可导入角色绑定、成员名单及工具签名，成员会话由父会话按原 sessionId 按需导入。工具结果图片、音视频仍受限。双向同步保留已有字段与归档；成员关系写回桌面 members/parentId，CLI 的本地成员索引不进入桌面名单。
 
 角色绑定保存在 `persona: {id, home, model}` 中。新会话显式选择 `--persona`，或在桌面存在 general 时采用它。恢复读取原角色最新正文，但保留模型引用；来源目录或角色更换被拒绝，已删除角色报错。角色正文经固定前言作为用户附加指令注入，不改变文件/工具权限。`personas.enabled` 是桌面遗留启用态，按 ID 绑定会话不将其作为授权闸门。
 
@@ -135,7 +146,7 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 有角色时额外读取 `personas/memory/<id>.json`，不读取其他角色记忆。旧版 content-only 格式需要先由桌面迁移，CLI 不静默转换。技能筛选与记忆范围是模型工具的可见性规则，不是 Shell 或操作系统的权限隔离。
 
-`--desktop-write-offline` 声明桌面及其他非 CLI 写入者已停止，才向模型提供 `memory_write` / `memory_delete`。它不是自动进程检测。工具先请求批准，然后加锁、读取最新原文件、检查 scope 与 ID、更新条目、复核磁盘快照、原子替换。保留未知字段，并按桌面 v2 写入 version、root/personaId、entries。UTF-16 长度限制、同标题去重、条数和索引预算按桌面实现；超限仅报错，尚未迁移模型自动归纳。重复删除为幂等操作。写入后的完整结果回灌模型，下一回合重新读取记忆索引。
+`--desktop-write-offline` 或 `--desktop-live` 向模型提供 `memory_write` / `memory_delete`。它不是自动进程检测。工具先请求批准，然后加锁、读取最新原文件、检查 scope 与 ID、更新条目、复核磁盘快照、原子替换。保留未知字段，并按桌面 v2 写入 version、root/personaId、entries。UTF-16 长度限制、同标题去重、条数和索引预算按桌面实现；超限仅报错，尚未迁移模型自动归纳。重复删除为幂等操作。写入后的完整结果回灌模型，下一回合重新读取记忆索引。
 
 ## 8. 工具权限和搜索差异
 
@@ -157,15 +168,15 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 `test_desktop_sync.py` 验证追加往返、压缩归档与元数据保留、重复执行、源冲突及两个写入故障点恢复，并通过 Node 加载真实桌面 `chat-store.ts`（只替换 Electron 环境）读取 Python 写回产物。该项需要开发环境有支持 TypeScript type stripping 的 Node；不增加 CLI 的运行时 Node 依赖。
 
-这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、Windows/网络文件系统锁和桌面/CLI 双向打开仍需要专项验证。
+这些测试验证当前实现，不代表桌面等价验收。真实服务商、跨操作系统凭据、Windows/网络文件系统锁仍需要专项验证；双向打开使用真实 Node 桌面存储模块与 Python 进程验证，尚未进行完整 Electron GUI 操作验收。
 
-剩余迁移包括：完整双向存储及并行编辑合并、系统凭据解密、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、子智能体后台并行与成员、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、桌面浏览器登录态与人工接管，以及定时任务管理/决策/通知。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
+剩余迁移包括：双端历史改写合并、系统凭据原生平台验证、记忆自动归纳与角色管理、MCP OAuth/重连、多媒体工具结果、成员提问/计划与角色邀请、精确上下文用量及溢出恢复、桌面检查点互通与按轮回退、桌面浏览器登录态与人工接管，以及定时任务管理/决策/通知。每项验收同时检查行为、数据保留和失败路径；整体目标在所有必要项验证前保持未完成。
 
 ## 10. MCP 生命周期
 
 基础 CLI 不导入第三方库；仅在传入 `--mcp` 且存在可用服务器时加载可选 `mcp` 依赖。连接由专用线程中的单个 asyncio 主任务持有，AsyncExitStack 以逆序释放客户端会话和传输；同步 Agent 通过队列和 Future 请求调用。SDK 的异步上下文进入/退出保持在同一任务，避免跨任务取消域破坏清理。
 
-启动顺序是配置启用/角色筛选、检查无法解密的引用、初始化连接、分页发现工具、加入工具表。MCP 与内置工具统一经过 Tools 分派，调用前校验 JSON Schema 并走主会话批准回调。结果保留 MCP 的 isError、文本和 structuredContent，二进制内容明确标记尚不支持。连接/调用超时不会自动重放。仅支持当前进程生命周期，不提供桌面后台重连和 OAuth 管理。
+启动顺序是配置启用/角色筛选、通过 Credentials 解密 secretRef、初始化连接、分页发现工具、加入工具表。MCP 与内置工具统一经过 Tools 分派，调用前校验 JSON Schema 并走主会话批准回调。结果保留 MCP 的 isError、文本和 structuredContent，二进制内容明确标记尚不支持。连接/调用超时不会自动重放。仅支持当前进程生命周期，不提供桌面后台重连和 OAuth 管理。
 
 `test_mcp.py` 使用官方 SDK 启动真实本地 stdio、SSE、Streamable HTTP 服务器，验证发现、结果、参数、拒绝、超时、错误和清理。基础无扩展环境会跳过传输测试；完整验证需安装 `[mcp]`。Python 3.14 下当前 SDK 的测试服务会发出 Pydantic 前向引用警告，不影响已验证的协议行为。
 
@@ -175,7 +186,7 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 
 非 fork 仅携带任务描述与工作区规则；fork 复制父历史并去掉正在派发的 assistant 工具批次及其结果，防止把未闭合调用送给模型。工具表收窄后，执行入口再次检查可用名称，模型猜到隐藏工具名也无法绕过。每次实际写入、命令和 MCP 操作仍使用父会话批准回调。子会话禁止递归派发、技能加载与记忆写入。
 
-子会话逐步保存完整过程，父会话只收到最后结论和子 ID；失败返回明确的未完成结果，Ctrl+C 则穿透结束进程，两层历史分别修复未完成调用。当前是前台串行，不承诺桌面并行/后台通知行为，也不直接读写桌面 data/subagents。`test_subagents.py` 覆盖父子闭环、上下文隔离、fork、工具收窄、批准继承、恢复、越权续聊、重复调用和失败保存。
+子会话逐步保存完整过程，父会话只收到最后结论和子 ID；失败返回明确的未完成结果，Ctrl+C 则穿透结束进程，两层历史分别修复未完成调用。默认后台并行，显式 foreground=true 前台执行。桌面 data/subagents 可双向交换，独立历史、工具定义、system 和 toolIds 保留。`test_subagents.py` 覆盖父子闭环、上下文隔离、fork、工具收窄、批准继承、恢复、越权续聊、重复调用和失败保存。
 
 ## 12. 流式与上下文视图
 
@@ -187,7 +198,7 @@ context.py 在每个模型步骤前估算系统提示、活动历史及工具表
 
 ## 13. 文件修改日志与回滚
 
-CLI 创建 Tools 时绑定主 Session。write_file/edit_file 已批准且内容变化时，checkpoints.py 保存 before 的 base64、before_hash、after_hash、mode、call_id 和 pending 状态，再原子替换文件，最后保存 written。子智能体的调用使用父级派发 ID 归属，仍写主会话检查点。文件工具不允许改写 CLI 自身的数据目录。
+CLI 创建 Tools 时绑定主 Session。write_file/edit_file 已批准且内容变化时，checkpoints.py 保存 before 的 base64、before_hash、after_hash、mode、call_id 和 pending 状态，再原子替换文件，最后保存 written。前台子智能体的调用使用父级派发 ID 归属。后台子智能体写自己的检查点，结束后由父线程按时间顺序合并父工作区内的文件记录，并保留子会话原始日志。文件工具不允许改写 CLI 自身的数据目录。
 
 回滚先持有会话锁，按指定调用及后续记录聚合同一路径：最早 before 是目标，最后 after_hash 是当前状态基线。预检所有文件并请求用户批准，再复检磁盘，持久保存 rollback_pending 意图，逐个恢复并标记 restored。进程中断后允许磁盘匹配日志中目标状态以完成恢复；第三种状态报冲突。此设计可重试，不是多个文件之间的原子事务，也不能阻止不参与锁的外部编辑器在检查后改动。
 
@@ -223,6 +234,27 @@ Python data_lock.py 与桌面 data-home-lock.ts 共同实现 `.deva-writer-lock`
 
 桌面 getDevaHome 在设置缓存路径之前取得锁，进程 exit 才释放，覆盖配置、会话缓存、记忆、任务与退出落盘。主入口在注册服务前显式取得数据目录，失败时显示错误并退出。CLI offline 命令整个生命周期持锁，sync_session/mutate_memory/run_due 同时保护直接调用入口；线程 RLock 串行化，进程和真实目录组成的 key 支持同进程嵌套操作。已有每会话和每文件的 OS 锁、磁盘快照校验继续生效。
 
-独占范围是整个桌面数据目录，因为桌面的模块级缓存尚无跨端变更通知；单文件锁释放后，旧缓存仍可能覆盖新文件。此阶段主动拒绝并行写端，不承诺实时双向合并。只读 CLI 可继续访问，读取不是多文件原子快照。异常锁需确认所有写入者退出后人工恢复，操作步骤见 README。
+离线独占范围是整个桌面数据目录，防止桌面模块级缓存覆盖 Python 写入。在线模式由桌面承担唯一写入职责，见下一节；双方同时追加的历史仍需冲突处理，不自动合并。只读 CLI 可继续访问，读取不是多文件原子快照。异常锁需确认所有写入者退出后人工恢复，操作步骤见 README。
 
 test_data_lock.py 以真实 Node 配置入口和 Python 子进程验证两个方向互斥、桌面正常退出后释放、三种 CLI 写入口被阻止、Python 嵌套调用、异常清理、强杀后拒绝抢锁以及所有权改变后保留锁。Linux 本地文件系统通过；跨系统和网络文件系统的行为仍需专项验收。
+
+
+## 18. 在线存储、并发与恢复
+
+`--desktop-live` 连接本分支桌面的 127.0.0.1 随机端口服务。`.cli-bridge.json` 通过权限 0600 的临时文件原子落盘，包含端口和随机令牌。Python 禁用代理，服务拒绝浏览器 Origin 与错误鉴权。此接口不执行模型或命令，仅交换数据；桌面仍持有整个数据目录写锁。
+
+会话写入采用快照 revision + 幂等 token。桌面检查 historyLocked，验证新增消息和完整工具批次，调用既有 chat-store.save，确认会话文件与索引都已写入，发布 sessions/step/member_report 事件。消息持久化成功但索引失败时保留内存回执，重试重新保存并确认索引；已写入但响应丢失不会重复追加。正在运行、压缩或回滚的桌面会话拒绝交换。
+
+离线交换沿用目录独占锁和文件锁；export_pending/sync_pending 先记录写入意图。反向拉取可接收桌面新的历史视图，CLI 保留未同步追加时只能接受远端元数据变化；双方改历史则报冲突。未知字段、旧压缩归档保持在桌面原文件中。交换成员/子智能体是逐条可恢复操作，不是整个关系图的单次事务。
+
+`runtime.refresh_runtime` 在新回合前收集上一轮因步数上限或异常遗留的后台结果，然后重读配置、角色正文和凭据；MCP 配置变化时关闭旧连接、重新发现工具。记忆在线写入调用桌面的 writeMemory/deleteMemory，直接使用桌面格式和配额逻辑；读请求经过桌面缓存所有者。离线模式仍走 Python memory_write。新 CLI 会话固定所选 desktop_model，防止导出后悄悄切换模型。
+
+## 19. 后台任务与成员生命周期
+
+`Jobs` 管理四线程执行池、Future、取消 Event 和审批 Queue。每个子任务拥有独立 Session、Tools、Provider 快照及可选浏览器。线程把审批请求排队，主线程在模型步骤间与收尾阶段处理，避免争抢 stdin。MCP 共享连接的调用队列，审批仍回到父线程。子任务不得改写父 Session；父线程收集结果、合并检查点、标记 delivered 后落盘。
+
+运行状态持久保存；重启先核验子会话的派发 ID，恢复已落盘的终态及阶段结论，其余 queued/running/cancelling 标为 interrupted，不重放工具。取消在每个模型步骤和工具前检查；Shell 轮询取消并终止进程组，模型 HTTP 等待超时。正常单次 CLI 在后台任务收尾前不退出；这不是脱离 CLI 的守护进程。
+
+成员使用桌面名字/职责/根目录/角色及 parentId 关系。create_member 建持久会话；member_send 后台派发，忙时后续请求先进入持久队列，再由工作线程在完整工具批次之间插入；member_stop 清理队列并取消，member_status 返回状态与结论。read_main 分页读取主对话正文；report_to_main 控制是否唤醒主 Agent；普通成功交差写入桌面成员通知标记及 assistant 结论，不要求主 Agent 转述。reply_task 只接受至少两项已送达任务中的一项，结果先存子会话，再经事件队列交给父线程写历史与输出，按派发 ID 去重。未送达的任务可在收尾后续跑；重启恢复已保存结论，已送达任务不重放。尚未实现独立提问/计划卡片、@邀请与自动模型/思考等级跟随。
+
+测试：test_credentials 使用独立 Node crypto 加密夹具和 Python 解密对照；test_desktop_exchange 启动真实桌面 TypeScript 存储服务验证缓存、通知、配置、记忆、成员/子智能体往返及写后断线/索引失败；test_jobs 用线程屏障证明任务重叠，验证审批线程、取消、历史隔离、检查点归属和异常恢复。操作系统凭据授权、真实桌面窗口刷新和跨平台进程行为仍需实机验证。

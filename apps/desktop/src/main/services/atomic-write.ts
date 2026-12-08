@@ -1,4 +1,4 @@
-import { renameSync, rmSync, writeFileSync } from 'fs'
+import { closeSync, fchmodSync, openSync, renameSync, rmSync, writeFileSync } from 'fs'
 
 /**
  * 原子写：先写同目录 `<file>.tmp` 再 rename 覆盖。进程在写到一半时被杀（强退 / 断电 / 崩溃）
@@ -7,9 +7,18 @@ import { renameSync, rmSync, writeFileSync } from 'fs'
  * rename 失败时保留旧目标并原样抛错，绝不回退直接覆盖。临时文件尽力清理。
  * `.tmp` 后缀让按扩展名扫描目录的地方天然跳过它。
  */
-export function writeFileAtomic(file: string, data: string): void {
+export function writeFileAtomic(file: string, data: string, mode?: number): void {
   const tmp = `${file}.tmp`
-  writeFileSync(tmp, data, 'utf8')
+  if (mode === undefined) writeFileSync(tmp, data, 'utf8')
+  else {
+    const fd = openSync(tmp, 'w', mode)
+    try {
+      fchmodSync(fd, mode)
+      writeFileSync(fd, data, 'utf8')
+    } finally {
+      closeSync(fd)
+    }
+  }
   try {
     renameSync(tmp, file)
   } catch (error) {

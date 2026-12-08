@@ -24,9 +24,19 @@ def configured_servers(desktop, persona):
             continue
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", ident):
             raise ValueError("invalid MCP server ID")
+        config = dict(config)
         for field in ("env", "headers"):
-            if any(not isinstance(v, str) for v in config.get(field, {}).values()):
-                raise ValueError(f"MCP {ident} requires unsupported secretRef resolution")
+            values = {}
+            for key, value in config.get(field, {}).items():
+                if isinstance(value, dict) and isinstance(value.get("secretRef"), str):
+                    value = desktop.credentials.get(f"mcp:{ident}:{value['secretRef']}")
+                    if not value:
+                        raise ValueError(f"MCP {ident} credential unavailable for {field}.{key}")
+                if not isinstance(value, str):
+                    raise ValueError(f"MCP {ident} invalid {field} value")
+                values[key] = value
+            if field in config:
+                config[field] = values
         if config.get("transport") not in ("stdio", "http", "sse"):
             raise ValueError(f"MCP {ident} has unsupported transport")
         result.append({**config, "id": ident})
@@ -164,7 +174,7 @@ class McpClient:
                 except Exception as exc:
                     future.set_exception(RuntimeError(f"MCP tool failed ({type(exc).__name__})"))
 
-    def call(self, name, arguments):
+    def call(self, name, arguments, approve=None):
         if self.closed or name not in self.routes:
             raise ValueError("MCP tool unavailable")
         if self.failure:
@@ -178,7 +188,7 @@ class McpClient:
             validate(args, spec["function"]["parameters"])
         except (ValidationError, SchemaError):
             raise ValueError("MCP arguments or tool schema invalid") from None
-        if not self.approve(name, args):
+        if not (approve or self.approve)(name, args):
             return "Denied by user; MCP tool not called."
         future = Future()
         self.queue.put((name, args, future))

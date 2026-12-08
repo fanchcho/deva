@@ -24,7 +24,7 @@ class SubagentTests(unittest.TestCase):
             def complete(self, messages, specs):
                 seen.append((messages, specs))
                 responses = [
-                    {"role": "assistant", "tool_calls": [tool_call("dispatch", "run_subagent", '{"prompt":"inspect child"}')]},
+                    {"role": "assistant", "tool_calls": [tool_call("dispatch", "run_subagent", '{"prompt":"inspect child","foreground":true}')]},
                     {"role": "assistant", "tool_calls": [tool_call("read", "read_file", '{"path":"sample.txt"}')]},
                     {"role": "assistant", "content": "child conclusion"},
                     {"role": "assistant", "content": "parent conclusion"},
@@ -45,7 +45,7 @@ class SubagentTests(unittest.TestCase):
         ident = children[0].stem
         parent = Session(self.root, parent.id)
         tools.subagents = Subagents(parent, model, tools)
-        self.assertIn("followup", tools.execute("send_to_subagent", json.dumps({"to": ident, "message": "continue"}), "again"))
+        self.assertIn("followup", tools.execute("send_to_subagent", json.dumps({"to": ident, "message": "continue", "foreground": True}), "again"))
         self.assertIn("child evidence", json.dumps(seen[-1][0]))
         self.assertEqual(Session(self.root, ident).messages[-1]["content"], "followup")
 
@@ -59,7 +59,7 @@ class SubagentTests(unittest.TestCase):
                         return {"role": "assistant", "tool_calls": [tool_call("w", "write_file", '{"path":"forbidden","content":"x"}')]}
                     return {"role": "assistant", "content": messages[-1]["content"]}
             _, tools = self.setup_agent(Model(), lambda *_: False)
-            result = tools.execute("run_subagent", json.dumps({"agent": agent, "prompt": "do work"}), "launch")
+            result = tools.execute("run_subagent", json.dumps({"agent": agent, "prompt": "do work", "foreground": True}), "launch")
             self.assertIn(expected, result)
             self.assertFalse((self.root / "forbidden").exists())
 
@@ -73,22 +73,22 @@ class SubagentTests(unittest.TestCase):
         parent.messages = [{"role": "user", "content": "context to inherit"},
                            {"role": "assistant", "tool_calls": [tool_call("fork", "run_subagent", "{}")]}]
         tools.subagents.system = "parent system snapshot"
-        tools.execute("run_subagent", '{"agent":"fork","prompt":"child task"}', "fork")
+        tools.execute("run_subagent", '{"agent":"fork","prompt":"child task","foreground":true}', "fork")
         self.assertIn("context to inherit", json.dumps(calls[0]))
         self.assertNotIn("tool_calls", json.dumps(calls[0]))
         self.assertEqual(calls[0][0]["content"], "parent system snapshot")
 
-    def test_scope_duplicate_and_background_are_rejected(self):
+    def test_scope_duplicate_and_invalid_foreground_are_rejected(self):
         class Model:
             def complete(self, *_):
                 return {"role": "assistant", "content": "done"}
         parent, tools = self.setup_agent(Model())
-        tools.execute("run_subagent", '{"prompt":"work"}', "id")
-        self.assertIn("already created", tools.execute("run_subagent", '{"prompt":"work"}', "id"))
+        tools.execute("run_subagent", '{"prompt":"work","foreground":true}', "id")
+        self.assertIn("already created", tools.execute("run_subagent", '{"prompt":"work","foreground":true}', "id"))
         child_id = next(parent.path.parent.glob("sub-*.json")).stem
         _, other = self.setup_agent(Model())
         self.assertIn("does not belong", other.execute("send_to_subagent", json.dumps({"to": child_id, "message": "x"})))
-        self.assertIn("foreground=true", tools.execute("run_subagent", '{"prompt":"work","foreground":false}', "bg"))
+        self.assertIn("boolean", tools.execute("run_subagent", '{"prompt":"work","foreground":"false"}', "bg"))
         self.assertIn("invalid session ID", tools.execute("send_to_subagent", '{"to":"../x","message":"x"}'))
 
     def test_child_failure_returns_id_and_repaired_history(self):
@@ -96,7 +96,7 @@ class SubagentTests(unittest.TestCase):
             def complete(self, *_):
                 raise RuntimeError("fixture unavailable")
         parent, tools = self.setup_agent(Model())
-        result = tools.execute("run_subagent", '{"prompt":"work"}', "id")
+        result = tools.execute("run_subagent", '{"prompt":"work","foreground":true}', "id")
         self.assertIn("Subagent incomplete", result)
         child_id = next(parent.path.parent.glob("sub-*.json")).stem
         self.assertIn(child_id, result)

@@ -3,7 +3,7 @@
 独立 Python Agent 首版，Python 3.11+，基础运行时无第三方依赖，不需要 Electron、Node 或已运行的 Deva 服务。
 沿用桌面版的模型 → 工具 → 结果回灌流程及工具名称，独立保存 CLI 会话。
 
-框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），MCP 扩展使用可选的官方 Python MCP SDK，浏览器扩展使用 Playwright 与 Chromium，其余基础功能使用 Python 标准库。
+框架解析、执行流程、数据格式和迁移边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。`glob`/`grep` 需要系统 PATH 中有 ripgrep（`rg`），MCP 扩展使用可选的官方 Python MCP SDK，浏览器扩展使用 Playwright 与 Chromium，系统凭据解密使用可选 cryptography；其余基础功能使用 Python 标准库。
 
 ## 直接运行
 
@@ -31,7 +31,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 配置适配目前支持 `config.json` 的 `models.activeModelId`、服务商 `apiHost`、`adapter`、模型 `maxOutput`、模型引用和自定义请求头。显式 `--model` / `DEVA_MODEL` 使用原有独立模式；覆盖地址时也必须显式指定模型，避免把桌面服务商的请求头发到另一个地址。
 
-桌面会话导入目前支持文本、用户图片/PDF、无图片无签名的工具历史和单角色绑定，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。成员会话、工具返回图片、音视频或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，必须继续传入相同 `--deva-home`。
+桌面会话可导入文本、用户图片/PDF、函数调用、Gemini 工具签名、角色和成员名单，按桌面压缩边界提取模型上下文。导入创建独立 CLI 会话并记录来源，展示边车与旧压缩归档仍保留。成员通过主会话继续；工具结果图片和音视频仍受限。恢复时继续传入同一 `--deva-home`。
 
 ## 离线写回桌面会话
 
@@ -43,13 +43,36 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /original/workspace \
   --sync-desktop-session CLI会话ID
 ```
 
-这是独立的数据操作，不需要模型或 API 密钥。参数是导入后产生的 **CLI 会话 ID**；仅支持带新同步基线的导入会话，早期版本导入的会话需重新导入。原始独立 CLI 会话暂不能创建为新的桌面会话。
+这是独立的数据操作，不需要模型或 API 密钥。参数是导入后产生的 **CLI 会话 ID**；仅支持带新同步基线的导入会话，早期版本导入的会话需重新导入。独立 CLI 会话可用下节的 `--exchange-desktop-session` 导出为新桌面会话。
 
 同步只追加导入后新增的文本、用户图片/PDF、普通函数调用及工具结果，保留桌面原消息、未知字段、边车和压缩归档，更新 `_index.json`；新增消息取消归档并清零旧输入 token 统计。原会话的模型等配置不自动改写。写回完成后再启动桌面载入会话。
 
 源文件自导入/上次同步后改变，或已同步的 CLI 历史被修改时，会拒绝覆盖。重复同步没有新增内容时不重复追加。中断后的同步意图保存在 CLI 会话中，再执行同一命令可补齐会话或索引写入；若两端同时变动则报冲突，不自动合并。
 
 含原生推理状态、签名工具、工具图片或音视频等尚无法无损转换的历史会拒绝写回。仅支持离线追加同步，不是桌面与 CLI 同时打开的实时双向同步；本分支桌面与 CLI 已共用数据目录独占锁，防止两端并发写入。
+
+## 双向交换与桌面在线模式
+
+关闭桌面时，导出新 CLI 会话，或拉取桌面续聊并追加本地更新：
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project \
+  --deva-home /path/to/deva-data --desktop-write-offline \
+  --exchange-desktop-session CLI会话ID
+```
+
+桌面运行本分支版本时，可直接使用在线模式：
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project \
+  --deva-home /path/to/deva-data --desktop-live --mcp --stream '继续处理项目'
+```
+
+在线模式每轮前拉取桌面历史并刷新模型配置、角色指令、密钥和 MCP 配置，每轮结束自动同步会话、成员和子智能体记录。`--resume CLI会话ID` 继续同一记录；可组合 `--import-desktop-session 桌面会话ID`。只同步、不调用模型时用 `--desktop-live --exchange-desktop-session CLI会话ID`。在线与离线写模式互斥。
+
+桌面只监听 127.0.0.1 的随机端口，认证令牌放在权限 0600 的 `.cli-bridge.json`，请求绕过环境 HTTP 代理。会话写入先检查 historyLocked 与版本，再经桌面 chat-store 落盘、更新索引和缓存、发布会话刷新事件；读取不使用陈旧文件缓存。每次写入保存幂等回执，丢失响应或索引失败可重试。此接口只做存储交换，模型推理和工具循环仍在 Python。
+
+新记录保留角色/模型和成员父子关系。已有记录保留未知字段、压缩归档、媒体和展示边车。CLI 原生推理状态通过 `cliState` 保留；桌面修改对应正文后该状态失效。双方同时改历史或成员名单时保留两端并报冲突，不做自动历史合并；删除/按轮回滚与全部媒体格式还不能视为完整双向兼容。
 
 ## 桌面角色
 
@@ -63,16 +86,18 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 每条 CLI 会话固定角色 ID 和来源目录，保存角色模型引用；续聊读取该角色最新指令，保留会话已有模型引用。偏好模型被删除时回落桌面默认模型；显式指定不存在的 `--desktop-model` 则报错。导入会话优先使用原会话模型。恢复时拒绝更换角色或来源目录；角色已删除时当前 CLI 报错，不做桌面的 general 自动回退。
 
-技能遵循当前角色的 `skills.roles` 过滤；记忆包含全局、当前角色及当前项目三层。角色 `workspace` 字段只列出，不自动更改 CLI 工作目录，仍使用 `--workspace` 或当前目录。角色创建/修改、默认角色工作区、头像和成员协作尚未迁移。
+技能遵循当前角色的 `skills.roles` 过滤；记忆包含全局、当前角色及当前项目三层。角色 `workspace` 字段只列出，不自动更改 CLI 工作目录，仍使用 `--workspace` 或当前目录。角色创建/修改、默认角色工作区、头像尚未迁移；成员协作见下文。
 
-桌面 `secrets.json` 使用 Electron/操作系统凭据加密，当前 Python 未实现对应的解密适配器；有已加密密钥时明确报错，暂时可显式设置 `OPENAI_API_KEY`（OpenAI/Responses）或 `ANTHROPIC_API_KEY`（Anthropic）。不会将密文作为明文密钥发送，不会自动修改原密钥库。
+桌面 `secrets.json` 可通过原生系统凭据适配器读取，安装 `pip install './apps/cli[credentials]'`。环境密钥优先；未设置时，按所选服务商解密原密文。模型与 MCP secretRef 共用读取器，明文仅在内存中使用，不修改密钥库，也不进入日志或会话。
+
+格式按本仓库 Electron 33.4.11：Linux Secret Service 使用 `secret-tool lookup application <原应用名>`，KWallet 使用 qdbus；macOS 使用 `security` 定位 Safe Storage 项；Windows 使用当前账户 DPAPI 解开 Electron Local State 密钥并进行 AES-GCM 解密。升级后的桌面写入非敏感 `credentials-context.json` 定位应用名、后端及 userData；旧安装可用 `--credential-app`，Windows 可用 `--desktop-user-data` 指定原目录。系统钥匙环可能要求本机授权；缺依赖、密钥错误或拒绝授权均报错。Linux/macOS 密文参数及 Windows 密钥封装逻辑已通过夹具测试，真实 Windows/macOS/KWallet/Secret Service 授权仍需平台实测。
 
 ## MCP 工具
 
 安装可选依赖并显式开启桌面已启用的 MCP 服务：
 
 ```bash
-python3 -m pip install './apps/cli[mcp]'
+python3 -m pip install './apps/cli[mcp,credentials]'
 PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --mcp '使用已配置的工具检查项目'
 ```
 
@@ -80,15 +105,19 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --mcp '�
 
 MCP 调用每次均需批准，`--yes` 可显式放行；参数先按服务公布的 JSON Schema 校验。连接和调用默认超时 30 秒，超时不自动重试，因为远端副作用可能已经发生。进程退出时关闭连接、HTTP 会话及托管的 stdio 子进程。服务启动失败会终止本次启动，不会静默少加载工具。
 
-当前支持文本、结构化结果及资源文本；图片、音频和二进制资源仅返回带 `unsupportedByCli` 标记的元数据。没有迁移 OAuth、自动重连、配置编辑或加密 `secretRef` 解密；启用的配置含 secretRef 时明确拒绝启动。MCP 服务拥有自身的系统权限，CLI 的工作区路径检查不约束远端工具。
+当前支持文本、结构化结果及资源文本；图片、音频和二进制资源仅返回带 `unsupportedByCli` 标记的元数据。支持加密 `secretRef`，每轮刷新配置并在变更后重新连接。OAuth、断线自动重连、配置编辑仍未迁移。MCP 服务拥有自身的系统权限，CLI 的工作区路径检查不约束远端工具。
 
 ## 子智能体
 
 主会话自动提供 `run_subagent` 和 `send_to_subagent`。支持 General、Explore、Research、Plan 和 fork；继承当前模型和工作区，General/Explore/Research/Plan 从独立上下文开始，fork 继承派发前的主会话上下文。子智能体结论附 ID，父会话恢复后仍可通过 `send_to_subagent` 续聊。
 
-当前 CLI 使用前台串行执行，工具省略 foreground 时也会等待结果；显式 `foreground:false` 会报错。Explore/Research/Plan 不提供文件写入工具；Shell 和 MCP 仍可能有副作用，因此每次操作沿用主会话批准回调，这不是沙箱。子智能体不能再派发子智能体、加载技能或改写记忆。
+默认后台派发，最多四个子任务同时工作；`foreground:true` 等待结果。`subagent_status` 查看状态，`stop_subagent` 请求取消。主回合结束前收集后台结果，需要时继续模型汇总；CLI 不会退出后把任务遗留为无人管理进程。Explore/Research/Plan 不提供文件写入工具；Shell 和 MCP 仍可能有副作用，因此每次操作沿用主会话批准回调，这不是沙箱。子智能体不能再派发子智能体、加载技能或改写记忆。
 
-子会话保存于 `.deva/cli/sessions/sub-*.json`，绑定父会话并保存系统提示、工具名称范围和历史。不要直接用 `--resume` 续聊子会话，必须从所属父会话发消息。中断不自动重放，重复派发同一调用 ID 会提示已有子会话。尚未迁移桌面子智能体数据格式、后台通知、并行派发及成员协作。
+子会话保存于 `.deva/cli/sessions/sub-*.json`，绑定父会话并保存系统提示、工具名称范围和历史。不要直接用 `--resume` 续聊子会话，必须从所属父会话发消息。中断不自动重放，重复派发同一调用 ID 会提示已有子会话。交换主会话时同步 `data/subagents/<主会话ID>/` 及索引；可按 ID 导入和继续桌面已有子智能体。结果在父线程安全边界只交付一次；异常退出后将原运行标记为 interrupted，不自动重做。
+
+主会话提供 `create_member`、`member_send`、`member_status`、`member_stop`。成员保留独立目录/历史、职责与最近结果，最多十个；忙碌时追加任务先持久保存，再在下一个完整工具批次边界插入；未能及时送达的任务在本轮结束后续跑。成员可 `read_main` 分页查看主对话、`report_to_main` 请求主 Agent 处理、`reply_task` 在多项已送达任务中先交回一项，结论由父线程在安全边界即时交付，成员继续其余工作。普通成功交差直接输出，report_to_me 或错误交由主 Agent。成员关系和独立会话可与桌面双向交换。
+
+当前后台范围是 CLI 进程生命周期：终端审批由主线程统一处理，取消会拦截后续工具并结束运行中的 Shell；已发出的模型请求等待响应或超时。成员没有桌面选目录/提问及计划卡片、@角色自动加入、自动模型与思考等级跟随；这些仍属于后续等价迁移范围。阶段结论使用派发 ID 去重，重启从子会话恢复已保存结果，不重放已送达任务；结果不确定的任务标记 interrupted。
 
 ## 模型协议
 
@@ -175,7 +204,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --deva-home /path/t
 
 支持 once 和五段 cron、IANA 时区、桌面夏令时行为；错过多次只补跑一次，记录 skipped。任务会话在 CLI 侧持久恢复，并离线追加同步回桌面；无任务会话时创建桌面格式空会话后导入。成功清零错误计数，周期任务连续五次错误暂停，一次性任务无论成败不自动重试；运行记录保留最近 50 条，未知字段保留。
 
-执行前记录持久运行意图。进程崩溃后的下一次扫描把结果不确定的任务标记 error/aborted，需检查后恢复，不自动重跑。CLI 运行器与本分支桌面通过数据目录锁互斥。启用决策门或主会话交接的任务明确报告 unsupported 并保持原状态，不绕过规则。无人值守任务不提供 memory_write/delete。尚未迁移任务创建编辑、常驻调度进程、桌面通知/交接、动态角色重绑定和系统凭据解密。
+执行前记录持久运行意图。进程崩溃后的下一次扫描把结果不确定的任务标记 error/aborted，需检查后恢复，不自动重跑。CLI 运行器与本分支桌面通过数据目录锁互斥。启用决策门或主会话交接的任务明确报告 unsupported 并保持原状态，不绕过规则。无人值守任务不提供 memory_write/delete。尚未迁移任务创建编辑、常驻调度进程、桌面通知/交接、动态角色重绑定。
 
 ## 浏览器核心操作
 
@@ -206,7 +235,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --browser '打开网页并读取页面�
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容及并行编辑合并、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、桌面浏览器登录态及人工接管、工具图片与音视频附件、定时任务管理及决策/通知/交接。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
+仍未完整覆盖：双端历史改写合并、模型专属思考参数、MCP 多媒体、完整技能管理、角色管理及记忆自动归纳、成员提问/计划与角色邀请、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、桌面浏览器登录态及人工接管、工具图片与音视频附件、定时任务管理及决策/通知/交接。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
 
 ## 记忆写入与并发边界
 
@@ -237,11 +266,13 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli python3 -m unittest discover -s ap
 
 ```bash
 python3 -m venv out/agent-tmp/cli-test/venv
-out/agent-tmp/cli-test/venv/bin/python -m pip install './apps/cli[mcp]'
+out/agent-tmp/cli-test/venv/bin/python -m pip install './apps/cli[mcp,credentials]'
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/python -m unittest discover -s apps/cli/tests -v
 ```
 
 没有兼容 SDK 时，基础测试跳过 MCP 三项传输集成测试；这不代表 MCP 验收通过。完整测试会启动本地模型 HTTP/SSE 夹具和本地 MCP 服务器，不调用真实模型服务或使用用户密钥。
+
+没有安装 `[credentials]` 时跳过凭据加密格式集成测试；这不代表操作系统凭据已验收。完整回归使用 `[mcp,browser,credentials]`，系统钥匙环授权还需要在对应操作系统实测。
 
 浏览器集成验证还需安装 `[browser]` 与 Chromium，并设置 `DEVA_TEST_BROWSER=1`。如需让浏览器下载及临时文件均留在仓库，可设置 `PLAYWRIGHT_BROWSERS_PATH="$PWD/out/agent-tmp/cli-browser/browsers"` 和 `TMPDIR="$PWD/out/agent-tmp/cli-package/tmp"`（先创建目录）；测试时使用同样的环境变量。未显式开启时跳过真实浏览器测试。
 
@@ -253,4 +284,4 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/py
 
 异常恢复：先完全退出桌面（含托盘）及所有使用该数据目录的 CLI，检查 owner.json 中的主机和进程信息，确认没有仍运行的写入者并备份数据。确认后仅删除锁目录中的 owner.json，再删除空的 `.deva-writer-lock` 目录；若其中还有其他文件，先检查其来源，不递归清空。PID 可能复用，不能只据一个 PID 或时间戳判断可删除。恢复锁只恢复访问，不代表被中断的任务已经完成；任务运行意图和会话同步意图仍按原规则恢复。
 
-这是轮流写入的共同协议，不提供同时编辑和自动合并。保护要求桌面与 CLI 都使用此分支版本；旧版桌面、外部脚本和用户手动修改不会遵守它。跨运行时进程互斥已在 Linux 本地文件系统验证，Windows/macOS 和网络文件系统尚未实机验证。系统凭据解密和后台协作仍单独待迁移。
+这是直接文件写入时的轮流写入协议；`--desktop-live` 使用桌面进程代写并刷新缓存，可与桌面同时运行。双方在同一基线上产生新历史仍报冲突，不自动重排工具副作用。保护要求桌面与 CLI 都使用此分支版本；旧版桌面、外部脚本和用户手动修改不会遵守它。跨运行时进程互斥已在 Linux 本地文件系统验证，Windows/macOS 和网络文件系统尚未实机验证。凭据格式与后台协作已有实现，完整平台验证与其余桌面差异仍按上文边界推进。

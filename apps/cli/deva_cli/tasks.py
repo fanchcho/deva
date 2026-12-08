@@ -158,6 +158,10 @@ def run_task_cli(task, desktop, args):
         argv += ["--mcp"]
     if args.browser:
         argv += ["--browser"]
+    if getattr(args, "desktop_user_data", None):
+        argv += ["--desktop-user-data", str(args.desktop_user_data)]
+    if getattr(args, "credential_app", None):
+        argv += ["--credential-app", args.credential_app]
     if args.context_budget:
         argv += ["--context-budget", str(args.context_budget)]
     argv += ["--", task["prompt"]]

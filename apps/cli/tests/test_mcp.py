@@ -28,7 +28,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(len(configured_servers(self.desktop, {"id": "engineer"})), 2)
         configs["public"]["env"] = {"TOKEN": {"secretRef": "key"}}
         (self.home / "mcp.json").write_text(json.dumps({"mcpServers": configs}))
-        with self.assertRaisesRegex(ValueError, "secretRef"):
+        with self.assertRaisesRegex(ValueError, "credential unavailable"):
             configured_servers(self.desktop, None)
 
     def test_names_are_stable_collision_safe_and_bounded(self):

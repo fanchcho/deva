@@ -27,7 +27,18 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_ov
             system["content"] = system_override
         if tools.subagents:
             tools.subagents.system = system["content"]
+            tools.subagents.emit = emit
+        base_system = system["content"]
         for _ in range(max_steps):
+            if getattr(tools, "cancelled", None) and tools.cancelled.is_set():
+                raise RuntimeError("task cancelled")
+            if getattr(tools, "member_tools", None):
+                tools.member_tools.insert_pending()
+            if tools.subagents:
+                tools.subagents.deliver()
+            if getattr(tools, "members", None):
+                import json
+                system["content"] = base_system + "\nProject members: " + json.dumps(tools.members.active(), ensure_ascii=False)
             session.save()
             specs = tools.specs()
             messages = prepare_context(session, provider, system, specs)
@@ -42,8 +53,14 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_ov
                 emit(message["content"])
             calls = message.get("tool_calls") or []
             if not calls:
+                if getattr(tools, "member_tools", None) and tools.member_tools.insert_pending():
+                    continue
+                if tools.subagents and tools.subagents.deliver(wait=True):
+                    continue
                 return
             for call in calls:
+                if getattr(tools, "cancelled", None) and tools.cancelled.is_set():
+                    raise RuntimeError("task cancelled")
                 try:
                     result = tools.execute(call["function"]["name"], call["function"]["arguments"], call["id"])
                 except subprocess.TimeoutExpired:

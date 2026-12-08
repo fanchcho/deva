@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+from copy import deepcopy
 
 RESERVED = {"authorization", "x-api-key", "content-type", "content-length",
             "host", "connection", "transfer-encoding"}
@@ -26,6 +27,8 @@ def headers(raw):
 class Desktop:
     def __init__(self, home):
         self.home = Path(home).resolve(strict=True)
+        from .credentials import Credentials
+        self.credentials = Credentials(self)
 
     def read(self, relative):
         path = (self.home / relative).resolve(strict=True)
@@ -63,6 +66,14 @@ class Desktop:
         if data.get("id") != ident or not isinstance(data.get("messages"), list):
             raise ValueError("invalid desktop session")
         return data
+
+    def snapshot(self, ident):
+        from .desktop_sync import digest
+        data = self.chat(ident)
+        raw = (self.home / "data/chats" / (ident + ".json")).read_bytes()
+        if json.loads(raw) != data:
+            raise ValueError("desktop session changed during import; retry")
+        return data, digest(raw)
 
     def sessions(self):
         directory = (self.home / "data/chats").resolve()
@@ -107,7 +118,7 @@ def convert_messages(messages, desktop=None):
         if role not in ("assistant", "user"):
             raise ValueError("unsupported desktop message role: " + role)
         if isinstance(content, str):
-            result.append({"role": role, "content": content})
+            result.append(restore_native(message, {"role": role, "content": content}))
             continue
         texts, calls, outputs, media = [], [], [], []
         for part in content:
@@ -118,10 +129,11 @@ def convert_messages(messages, desktop=None):
                 from .attachments import binary_part
                 media.append(binary_part(part, desktop))
             elif kind == "tool_use" and role == "assistant":
+                call = {"type": "function", "id": part["id"], "function": {
+                    "name": part["name"], "arguments": json.dumps(part["input"], ensure_ascii=False)}}
                 if part.get("signature"):
-                    raise ValueError("signed tool history is not yet supported")
-                calls.append({"type": "function", "id": part["id"], "function": {
-                    "name": part["name"], "arguments": json.dumps(part["input"], ensure_ascii=False)}})
+                    call["extra_content"] = {"google": {"thought_signature": part["signature"]}}
+                calls.append(call)
             elif kind == "tool_result" and role == "user" and not part.get("images"):
                 outputs.append({"role": "tool", "tool_call_id": part["toolUseId"], "content": part["content"]})
             else:
@@ -134,29 +146,38 @@ def convert_messages(messages, desktop=None):
             converted = {"role": role, "content": content}
             if calls:
                 converted["tool_calls"] = calls
-            result.append(converted)
+            result.append(restore_native(message, converted))
     return result
 
 
-def import_chat(desktop, ident, session):
-    from .desktop_sync import digest, messages_digest
-    path = desktop.home / "data/chats" / (ident + ".json")
-    # chat() validates the ID and directory before any raw snapshot is accessed.
-    data = desktop.chat(ident)
-    raw = path.read_bytes()
-    if json.loads(raw) != data:
-        raise ValueError("desktop session changed during import; retry")
+def restore_native(source, converted):
+    state = source.get("cliState")
+    if (converted["role"] == "assistant" and isinstance(state, dict)
+            and state.get("content") == source["content"]):
+        for key in ("_native", "reasoning_content"):
+            if key in state:
+                converted[key] = deepcopy(state[key])
+    return converted
+
+
+def import_chat(desktop, ident, session, member=False):
+    from .desktop_sync import messages_digest
+    data, revision = desktop.snapshot(ident)
     if data.get("focusRoot") and Path(data["focusRoot"]).resolve() != session.workspace:
         raise ValueError("desktop session workspace differs; pass its focusRoot as --workspace")
-    if data.get("members") or data.get("parentId"):
-        raise ValueError("desktop member context is not yet supported")
+    if data.get("parentId") and not member:
+        raise ValueError("import the parent conversation to continue a desktop member")
+    session.members = deepcopy(data.get("members", []))
     if data.get("personaId"):
         from .personas import bind_persona
         bind_persona(session, desktop, data["personaId"])
     # Desktop saves the active model prefix in messages even when older display history is split.
     session.messages = convert_messages(data["messages"], desktop)
     session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model"),
-                              "source_digest": digest(raw)}
+                              "source_digest": revision}
+    if getattr(desktop, "live", False):
+        session.desktop_origin["transport"] = "live"
+    session.desktop_origin.update(synced_count=len(session.messages), prefix_digest=messages_digest(session.messages),
+                                  members_digest=messages_digest(data.get("members", [])))
     session.repair_pending()
-    session.desktop_origin.update(synced_count=len(session.messages), prefix_digest=messages_digest(session.messages))
     return data.get("model")

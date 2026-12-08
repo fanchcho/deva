@@ -134,9 +134,13 @@ class DesktopSyncTests(unittest.TestCase):
         session = self.imported()
         with self.assertRaisesRegex(ValueError, "offline"):
             sync_session(self.desktop, session)
-        with self.assertRaisesRegex(ValueError, "reasoning"):
-            desktop_messages([{"role": "assistant", "content": "x", "_native": {
-                "adapter": "responses", "output": [{"type": "reasoning"}]}}])
+        from deva_cli.desktop import convert_messages
+        native = [{"role": "assistant", "content": "x", "_native": {
+            "adapter": "responses", "output": [{"type": "reasoning", "encrypted_content": "opaque"}]}}]
+        self.assertEqual(convert_messages(desktop_messages(native)), native)
+        edited = desktop_messages(native)
+        edited[0]["content"] = "desktop edit"
+        self.assertNotIn("_native", convert_messages(edited)[0])
         with self.assertRaisesRegex(ValueError, "orphan"):
             desktop_messages([{"role": "tool", "tool_call_id": "missing", "content": "x"}])
         with self.assertRaisesRegex(ValueError, "must precede"):
@@ -154,6 +158,17 @@ class DesktopSyncTests(unittest.TestCase):
                              capture_output=True, text=True, timeout=10)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(json.loads(run.stdout)["appended"], 4)
+
+    def test_imported_interrupted_tool_batch_is_repaired_in_desktop_history(self):
+        path = self.home / "data/chats/interrupted.json"
+        path.write_text(json.dumps({"id": "interrupted", "messages": [
+            {"role": "assistant", "content": [{"type": "tool_use", "id": "lost", "name": "run_command", "input": {"command": "echo x"}}]}]}))
+        session = Session(self.root)
+        import_chat(self.desktop, "interrupted", session)
+        session.save()
+        self.assertEqual(session.desktop_origin["synced_count"], 1)
+        sync_session(self.desktop, session, True)
+        self.assertEqual(json.loads(path.read_text())["messages"][-1]["content"][0]["toolUseId"], "lost")
 
 
 if __name__ == "__main__":

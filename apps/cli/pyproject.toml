@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
+credentials = ["cryptography==51.0.1"]
 mcp = ["mcp==1.26.0"]
 browser = ["playwright==1.65.3"]
 

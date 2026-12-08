@@ -18,6 +18,17 @@ let store: Record<string, string> = {}
 let filePath = ''
 let loaded = false
 
+/** Non-secret locator for the native CLI. Call before changing the Linux window app name. */
+export function recordCredentialContext(): void {
+  writeFileAtomic(join(getDevaHome(), 'credentials-context.json'), JSON.stringify({
+    version: 1,
+    platform: process.platform,
+    appName: app.getName(),
+    userData: app.getPath('userData'),
+    ...(process.platform === 'linux' ? { backend: safeStorage.getSelectedStorageBackend() } : {})
+  }, null, 2))
+}
+
 /** 从旧位置 userData/secrets.json 一次性迁移（密文原样搬运，加密不受路径影响）。 */
 async function migrateLegacy(): Promise<void> {
   try {

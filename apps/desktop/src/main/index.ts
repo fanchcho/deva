@@ -4,7 +4,9 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { getConfig, getDevaHome, registerConfigIpc } from './services/config'
 import { getAppIcon, getTrayIcon } from './services/tray-icon'
 import { registerWorkspaceIpc } from './services/workspace'
-import { registerSecretsIpc } from './services/secrets'
+import { recordCredentialContext, registerSecretsIpc } from './services/secrets'
+import { startCliBridge } from './services/cli-bridge'
+import { historyLocked } from './services/chat-state'
 import { registerProviderIpc } from './services/provider'
 import { hasActiveTurns, registerChatIpc, settleActiveTurns } from './services/chat'
 import { registerContextUsageIpc } from './services/context-usage'
@@ -286,6 +288,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
   try {
     getDevaHome()
+    recordCredentialContext()
   } catch (error) {
     dialog.showErrorBox('Deva 数据目录不可用 / data directory unavailable', String(error))
     app.exit(1)
@@ -342,6 +345,7 @@ if (!app.requestSingleInstanceLock()) {
 
   // 会话编排（Agent 主循环：流式 → 工具 → 权限 → 回灌）
   registerChatIpc(() => mainWindow)
+  void startCliBridge(historyLocked).catch(() => console.warn('[cli-bridge] 本地 CLI 存储服务启动失败'))
   // 上下文占用（输入框模型面板）：订阅会话总线记下回合中的读数，须在 chat 之后。
   registerContextUsageIpc()
   registerReadSyncIpc(() => mainWindow)

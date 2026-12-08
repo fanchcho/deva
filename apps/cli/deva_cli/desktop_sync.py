@@ -3,9 +3,11 @@ import hashlib
 import json
 import re
 import time
+from copy import deepcopy
 
 from .storage import atomic_json, file_lock, read_bytes
 from .data_lock import desktop_writer
+from .collaboration_store import portable_members
 
 
 def digest(raw):
@@ -19,12 +21,6 @@ def messages_digest(messages):
 def desktop_messages(messages):
     result, pending, seen = [], set(), set()
     for message in messages:
-        native = message.get("_native", {})
-        blocks = native.get("content", []) + native.get("output", [])
-        if any(b.get("type") in ("thinking", "redacted_thinking", "reasoning") for b in blocks):
-            raise ValueError("native reasoning history cannot yet be written back losslessly")
-        if message.get("reasoning_content"):
-            raise ValueError("reasoning history cannot yet be written back losslessly")
         role = message["role"]
         if role == "tool":
             ident = message["tool_call_id"]
@@ -58,15 +54,29 @@ def desktop_messages(messages):
             parts = [{"type": "text", "text": content}] if content else []
             for call in calls:
                 ident = call["id"]
-                if ident in seen or call.get("extra_content"):
-                    raise ValueError("duplicate tool ID or signed tool call")
+                if ident in seen:
+                    raise ValueError("duplicate tool ID")
                 seen.add(ident)
                 pending.add(ident)
-                parts.append({"type": "tool_use", "id": ident, "name": call["function"]["name"],
-                              "input": json.loads(call["function"]["arguments"])})
+                part = {"type": "tool_use", "id": ident, "name": call["function"]["name"],
+                        "input": json.loads(call["function"]["arguments"])}
+                extra = call.get("extra_content")
+                if extra:
+                    signature = extra.get("google", {}).get("thought_signature")
+                    if not isinstance(signature, str) or extra != {"google": {"thought_signature": signature}}:
+                        raise ValueError("unsupported tool signature metadata")
+                    part["signature"] = signature
+                parts.append(part)
             result.append({"role": role, "content": parts})
         elif content is not None:
             result.append({"role": role, "content": content})
+        else:
+            raise ValueError("message has neither content nor tool calls")
+        if role == "assistant" and (message.get("_native") or message.get("reasoning_content")):
+            # Desktop keeps its common model view; private state survives a CLI round trip.
+            # A desktop edit invalidates the saved view, so stale signatures cannot override edited text.
+            result[-1]["cliState"] = {"content": deepcopy(result[-1]["content"]),
+                                     **{k: deepcopy(message[k]) for k in ("_native", "reasoning_content") if k in message}}
     if pending:
         raise ValueError("cannot sync incomplete tool results")
     return result
@@ -132,18 +142,20 @@ def sync_session(desktop, session, offline=False):
             return {"id": ident, "recovered": True}
         if digest(current) != origin.get("source_digest"):
             raise ValueError("desktop session changed since import/sync; no overwrite performed")
-        if count == len(session.messages):
+        members = portable_members(session.members)
+        if count == len(session.messages) and messages_digest(members) == origin.get("members_digest", messages_digest([])):
             return {"id": ident, "appended": 0}
         source = json.loads(current)
         # Validate the whole history for duplicate IDs and unresolved calls, but append only new records.
-        desktop_messages(session.messages)
-        appended = desktop_messages(session.messages[count:])
+        appended = desktop_messages(session.messages)[count:]
         target = {**source, "messages": [*source["messages"], *appended],
                   "updatedAt": int(time.time() * 1000), "archived": False, "lastInputTokens": 0}
+        if members or "members" in source:
+            target["members"] = members
         after_digest = digest(json.dumps(target, ensure_ascii=False, indent=2).encode())
         pending = {"before_digest": digest(current), "after_digest": after_digest, "target": target,
                    "count": len(session.messages),
-                   "prefix_digest": messages_digest(session.messages)}
+                   "prefix_digest": messages_digest(session.messages), "members_digest": messages_digest(members)}
         origin["sync_pending"] = pending
         session.save()
         if read_bytes(path) != current:
@@ -156,6 +168,6 @@ def sync_session(desktop, session, offline=False):
 
 def finish_sync(session, pending):
     session.desktop_origin.update(source_digest=pending["after_digest"], synced_count=pending["count"],
-                                  prefix_digest=pending["prefix_digest"])
+                                  prefix_digest=pending["prefix_digest"], members_digest=pending.get("members_digest", messages_digest([])))
     session.desktop_origin.pop("sync_pending", None)
     session.save()

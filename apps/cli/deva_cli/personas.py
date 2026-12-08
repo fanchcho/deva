@@ -50,7 +50,7 @@ def bind_persona(session, desktop, requested=None):
 def selected_desktop_model(desktop, explicit, session):
     if explicit:
         return desktop.model(explicit)
-    preferred = (session.desktop_origin or {}).get("model") or (session.persona or {}).get("model")
+    preferred = (session.desktop_origin or {}).get("model") or session.desktop_model or (session.persona or {}).get("model")
     if preferred:
         try:
             return desktop.model(preferred)

@@ -3,6 +3,7 @@ import json
 import os
 import signal
 import subprocess
+import time
 from .search import search
 from .memory_write import mutate_memory
 
@@ -47,10 +48,11 @@ class Tools:
         self.session = None
         self.checkpoint_owner = None
         self.browser = None
+        self.members = None
 
     def specs(self):
         from .browser import SPEC as BROWSER_SPEC
-        return SPECS + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
+        return SPECS + (self.members.specs if self.members else []) + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()
@@ -75,7 +77,9 @@ class Tools:
         try:
             if self.browser and name == "browser":
                 return self.browser.execute(arguments)
-            if self.subagents and name in ("run_subagent", "send_to_subagent"):
+            if self.members and name in self.members.names:
+                return self.members.execute(name, arguments, call_id)
+            if self.subagents and name in ("run_subagent", "send_to_subagent", "subagent_status", "stop_subagent"):
                 return self.subagents.execute(name, arguments, call_id)
             if self.mcp and name in self.mcp.routes:
                 return self.mcp.call(name, arguments)
@@ -91,7 +95,12 @@ class Tools:
                 raise ValueError("arguments must match the tool schema")
             if name in ("write_file", "edit_file", "run_command") and not self.approve(name, args):
                 return "Denied by user; do not retry without new authorization."
-            result = self.dispatch(name, args, call_id)
+            if name in ("write_file", "edit_file"):
+                from .storage import file_lock
+                with file_lock(self.path(args["path"])):
+                    result = self.dispatch(name, args, call_id)
+            else:
+                result = self.dispatch(name, args, call_id)
             return result[:24000] + ("\n[output truncated]" if len(result) > 24000 else "")
         except (ValueError, OSError, TypeError, RuntimeError, KeyError) as exc:
             return "Tool error: " + str(exc)
@@ -151,7 +160,19 @@ class Tools:
                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, start_new_session=os.name == "posix")
         try:
-            output, _ = process.communicate(timeout=self.command_timeout)
+            deadline = time.monotonic() + self.command_timeout
+            while True:
+                cancelled = getattr(self, "cancelled", None)
+                if cancelled and cancelled.is_set():
+                    raise subprocess.TimeoutExpired(command, self.command_timeout)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(command, self.command_timeout)
+                try:
+                    output, _ = process.communicate(timeout=min(0.2, remaining))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
             return f"Exit code: {process.returncode}\n" + output.decode("utf-8", errors="replace")
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             if os.name == "posix":

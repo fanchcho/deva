@@ -52,6 +52,14 @@ def location(extensions, args):
 
 
 def mutate_memory(extensions, args, delete=False):
+    if getattr(extensions.desktop, "live", False):
+        if not extensions.allow_memory_write:
+            raise ValueError("memory writes are not enabled")
+        _, prefix, metadata, _ = location(extensions, args)
+        scope = {"kind": {"m_": "global", "r_": "role", "p_": "project"}[prefix]}
+        scope.update({k: metadata[k] for k in ("root", "personaId") if k in metadata})
+        return extensions.desktop.call("memory", scope=scope, id=args.get("id"), delete=delete,
+                                       value={k: v for k, v in args.items() if k in ("title", "body", "type")})
     with data_home_lock(extensions.desktop.home):
         return mutate_locked_memory(extensions, args, delete)
 
