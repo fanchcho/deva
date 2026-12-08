@@ -7,6 +7,7 @@ import sys
 
 from .agent import run_turn
 from .desktop import Desktop, import_chat
+from .desktop_sync import sync_session
 from .extensions import Extensions
 from .provider import Provider
 from .personas import bind_persona, list_personas, selected_desktop_model
@@ -37,6 +38,8 @@ def parser():
     result.add_argument("--desktop-write-offline", action="store_true",
                         help="enable approved memory writes; asserts desktop and other non-CLI writers are stopped")
     result.add_argument("--list-desktop-sessions", action="store_true")
+    result.add_argument("--sync-desktop-session", metavar="CLI_SESSION_ID",
+                        help="append imported CLI session changes to its desktop source, offline only")
     result.add_argument("--import-desktop-session", metavar="ID", help="import supported context into a new CLI session")
     result.add_argument("--resume", metavar="SESSION_ID")
     result.add_argument("--list-sessions", action="store_true")
@@ -73,7 +76,7 @@ def main(argv=None):
             arguments.error("--import-desktop-session and --resume are mutually exclusive")
         desktop = Desktop(args.deva_home) if args.deva_home else None
         if (args.list_desktop_sessions or args.import_desktop_session or args.desktop_model
-                or args.persona or args.list_personas or args.desktop_write_offline) and not desktop:
+                or args.persona or args.list_personas or args.desktop_write_offline or args.sync_desktop_session) and not desktop:
             arguments.error("desktop operations require --deva-home or DEVA_HOME")
         if args.list_personas:
             for record in list_personas(desktop):
@@ -82,6 +85,12 @@ def main(argv=None):
         if args.list_desktop_sessions:
             for item in desktop.sessions():
                 print(json.dumps(item, ensure_ascii=False))
+            return 0
+        if args.sync_desktop_session:
+            if args.resume or args.import_desktop_session or args.prompt:
+                arguments.error("sync is a separate operation; omit prompt, --resume and --import-desktop-session")
+            result = sync_session(desktop, Session(args.workspace, args.sync_desktop_session), args.desktop_write_offline)
+            print(json.dumps(result, ensure_ascii=False))
             return 0
         session = Session(args.workspace, args.resume)
         if args.import_desktop_session:

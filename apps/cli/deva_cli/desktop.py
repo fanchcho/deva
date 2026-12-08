@@ -133,7 +133,13 @@ def convert_messages(messages):
 
 
 def import_chat(desktop, ident, session):
+    from .desktop_sync import digest, messages_digest
+    path = desktop.home / "data/chats" / (ident + ".json")
+    # chat() validates the ID and directory before any raw snapshot is accessed.
     data = desktop.chat(ident)
+    raw = path.read_bytes()
+    if json.loads(raw) != data:
+        raise ValueError("desktop session changed during import; retry")
     if data.get("focusRoot") and Path(data["focusRoot"]).resolve() != session.workspace:
         raise ValueError("desktop session workspace differs; pass its focusRoot as --workspace")
     if data.get("members") or data.get("parentId"):
@@ -143,6 +149,8 @@ def import_chat(desktop, ident, session):
         bind_persona(session, desktop, data["personaId"])
     # Desktop saves the active model prefix in messages even when older display history is split.
     session.messages = convert_messages(data["messages"])
-    session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model")}
+    session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model"),
+                              "source_digest": digest(raw)}
     session.repair_pending()
+    session.desktop_origin.update(synced_count=len(session.messages), prefix_digest=messages_digest(session.messages))
     return data.get("model")
