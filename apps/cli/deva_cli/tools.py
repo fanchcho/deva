@@ -46,7 +46,7 @@ class Tools:
         self.subagents = None
 
     def specs(self):
-        return (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + SPECS + [{"type": "function", "function": {"name": name, "description": desc,
+        return SPECS + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
                        for name, (desc, properties, required) in EXTRA.items()

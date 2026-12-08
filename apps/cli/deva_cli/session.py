@@ -22,6 +22,7 @@ class Session:
         self.desktop_origin = None
         self.persona = None
         self.subagent = None
+        self.context = None
         self._locked = False
         self._revision = read_bytes(self.path)
         if session_id:
@@ -34,6 +35,7 @@ class Session:
             self.desktop_origin = data.get("desktop_origin")
             self.persona = data.get("persona")
             self.subagent = data.get("subagent")
+            self.context = data.get("context")
             if not isinstance(self.messages, list):
                 raise ValueError("invalid session messages")
             self.repair_pending()
@@ -75,4 +77,5 @@ class Session:
         self.assert_current()
         self._revision = atomic_json(self.path, {
             "version": 1, "workspace": str(self.workspace), "messages": self.messages,
-            "desktop_origin": self.desktop_origin, "persona": self.persona, "subagent": self.subagent})
+            "desktop_origin": self.desktop_origin, "persona": self.persona, "subagent": self.subagent,
+            "context": self.context})

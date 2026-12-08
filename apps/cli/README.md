@@ -92,7 +92,7 @@ MCP 调用每次均需批准，`--yes` 可显式放行；参数先按服务公�
 
 ## 模型协议
 
-三种适配器均支持非流式文本与函数工具调用，可从桌面模型配置读取，也可独立指定：
+三种适配器均支持非流式及显式 `--stream` 的流式文本与函数工具调用，可从桌面模型配置读取，也可独立指定：
 
 ```bash
 PYTHONPATH=apps/cli python3 -m deva_cli --adapter anthropic --model 你的模型 --base-url https://api.anthropic.com '检查项目'
@@ -101,7 +101,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --adapter responses --model 你的模型
 
 端点规则与桌面一致：OpenAI 追加 `/chat/completions`，Responses 追加 `/responses`，Anthropic 追加 `/v1/messages`（Anthropic 根地址不要重复附加 `/v1`）。`--max-output` 覆盖桌面模型的 `maxOutput`；Anthropic 未设置时默认 8192，其他协议未设置时由服务端决定。
 
-Responses 使用 `store:false`，会话保存原始输出项供后续请求回传，包括推理项；Anthropic 保存返回的思考/签名块并在同协议后续请求中回传。CLI 内部 `_native` 字段不会发送给 Chat Completions。当前不主动开启扩展思考，也未迁移桌面的模型专属思考参数、自动重试或流式输出。跨模型/跨协议切换时仅迁移通用文本与函数调用历史，原协议的思考状态不保证可用，建议使用新会话。
+Responses 使用 `store:false`，会话保存原始输出项供后续请求回传，包括推理项；Anthropic 保存返回的思考/签名块并在同协议后续请求中回传。CLI 内部 `_native` 字段不会发送给 Chat Completions。当前不主动开启扩展思考，也未迁移桌面的模型专属思考参数、自动重试。跨模型/跨协议切换时仅迁移通用文本与函数调用历史，原协议的思考状态不保证可用，建议使用新会话。
 
 截断、未完成、未知输出类型和重复工具 ID 会报错，避免执行不完整的工具调用。使用本地 HTTP 夹具验证协议结构与恢复，真实服务商兼容性仍需联调。
 
@@ -123,9 +123,21 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 交互命令：`/exit` 退出，`/session` 显示会话 ID。Ctrl+C 结束进程，退出码 130。
 正文输出至 stdout，会话 ID、授权提示、错误输出至 stderr。
 
+## 流式输出与上下文预算
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --stream --context-budget 24000 '继续项目任务'
+```
+
+`--stream` 适用于三种协议，正文到达即写 stdout，不重复打印最终全文。工具参数按增量组装，必须收到完整结束状态并通过校验才执行。Anthropic 的思考签名和 Responses 的原生推理项继续保存；推理片段不作为正文显示。断流、截断或无效参数报错，不执行尚未验证的工具；已经显示的半截正文不会记作完成的 assistant 响应。子智能体只回传结论，默认不把其正文流输出到终端。
+
+`--context-budget` 是**输入预算的近似 token 数**，按 UTF-8 JSON 字节估算，不是服务商 tokenizer。未提供时不自动压缩。请预留模型输出空间；达到预算时按完整工具批次选择边界，分块总结旧记录，保留当前用户请求与最新完整交换。摘要调用使用同一模型且不提供工具，会额外消耗模型请求。
+
+会话完整 messages 保持不变，摘要和边界保存到单独 context 字段；恢复时核验原历史摘要，防止使用过期压缩结果。离线同步仍追加完整消息，不把 CLI 摘要写入桌面压缩归档。摘要失败、摘要过大或单条记录/工具表已超过预算时明确报错，原始历史保留。暂未迁移精确用量统计、模型窗口自动推断、自动重试与溢出恢复。
+
 ## 首版能力与边界
 
-- OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，当前使用非流式响应。
+- OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，默认非流式，可用 `--stream` 增量输出。
 - `read_file`、`list_dir`、`write_file`、`edit_file`、`run_command`、`glob`、`grep`；工具返回文本最多 24,000 字符。grep 使用 ripgrep 正则，语法和非法表达式处理与桌面不完全一致。
 - 指定桌面目录时提供 `skill` 和 `memory_read`：发现当前角色可用且已启用的自定义技能，按需加载正文；读取全局/当前角色/当前项目记忆。无角色时不暴露角色限定技能。技能加载后可只读访问其资源目录。尚不支持内置元技能及 `/技能名` 展开。
 - 文件工具拒绝越出 workspace 的路径（包括符号链接）。Shell 命令以 workspace 为工作目录，**不是沙箱**；批准后可访问进程拥有权限的资源。命令输出当前在内存中收集，避免运行无限输出的命令。
@@ -136,7 +148,7 @@ echo '列出目录并说明结构' | PYTHONPATH=apps/cli python3 -m deva_cli
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、流式输出、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、自动压缩、检查点回滚、浏览器和定时任务。长对话超过模型上下文时会报告接口错误，需要新建会话。
+尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、检查点回滚、浏览器和定时任务。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
 
 ## 记忆写入与并发边界
 

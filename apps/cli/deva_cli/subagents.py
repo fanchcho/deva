@@ -5,6 +5,7 @@ import json
 
 from .agent import run_turn
 from .session import Session
+from .context import active_history
 
 READ_TOOLS = {"read_file", "list_dir", "glob", "grep", "run_command"}
 EXCLUDED = {"run_subagent", "send_to_subagent", "skill", "memory_write", "memory_delete"}
@@ -107,7 +108,7 @@ class Subagents:
         if agent not in ("general", "fork"):
             names &= READ_TOOLS | (set(self.tools.mcp.routes) if self.tools.mcp else set())
         if agent == "fork":
-            child.messages = deepcopy(self.parent.messages)
+            child.messages = deepcopy(active_history(self.parent))
             # The current assistant call may have unfinished siblings. Exclude that invocation and all its results.
             for i in range(len(child.messages) - 1, -1, -1):
                 if any(c["id"] == call_id for c in child.messages[i].get("tool_calls", [])):

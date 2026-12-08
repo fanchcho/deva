@@ -1,5 +1,6 @@
 """Model -> tools -> results loop, independent of Electron and Node."""
 import subprocess
+from .context import prepare_context
 
 
 
@@ -28,10 +29,16 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_ov
             tools.subagents.system = system["content"]
         for _ in range(max_steps):
             session.save()
-            message = provider.complete([system, *session.messages], tools.specs())
+            specs = tools.specs()
+            messages = prepare_context(session, provider, system, specs)
+            delta = getattr(emit, "delta", None) if getattr(provider, "stream_output", False) else None
+            message = (provider.complete(messages, specs, delta) if delta
+                       else provider.complete(messages, specs))
             session.messages.append(message)
             session.save()
-            if message.get("content"):
+            if delta:
+                emit.finish()
+            elif message.get("content"):
                 emit(message["content"])
             calls = message.get("tool_calls") or []
             if not calls:

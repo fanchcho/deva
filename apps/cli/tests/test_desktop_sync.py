@@ -126,6 +126,9 @@ class DesktopSyncTests(unittest.TestCase):
                 "adapter": "responses", "output": [{"type": "reasoning"}]}}])
         with self.assertRaisesRegex(ValueError, "orphan"):
             desktop_messages([{"role": "tool", "tool_call_id": "missing", "content": "x"}])
+        with self.assertRaisesRegex(ValueError, "must precede"):
+            desktop_messages([{"role": "assistant", "tool_calls": [{"id": "pending", "type": "function",
+                "function": {"name": "list_dir", "arguments": "{}"}}]}, {"role": "user", "content": "next"}])
 
     def test_sync_cli_requires_no_model_or_credentials(self):
         session = self.imported()

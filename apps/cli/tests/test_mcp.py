@@ -1,4 +1,4 @@
-import importlib.util
+from importlib.metadata import version, PackageNotFoundError
 import json
 from pathlib import Path
 import socket
@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 import test_desktop
 from deva_cli.mcp_client import McpClient, configured_servers, qualified_name
@@ -39,8 +40,19 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(len(a), 64)
         self.assertNotEqual(a, b)
 
+    def test_incompatible_sdk_has_actionable_error(self):
+        with patch("deva_cli.mcp_client.version", return_value="2.0.0"):
+            with self.assertRaisesRegex(RuntimeError, "isolated environment"):
+                McpClient([{"id": "demo"}], self.root, lambda *_: True).start()
 
-@unittest.skipUnless(importlib.util.find_spec("mcp"), "install CLI [mcp] extra for integration tests")
+
+try:
+    HAS_MCP = version("mcp") == "1.26.0"
+except PackageNotFoundError:
+    HAS_MCP = False
+
+
+@unittest.skipUnless(HAS_MCP, "install CLI [mcp] extra for integration tests")
 class TransportTests(unittest.TestCase):
     setUp = test_desktop.DesktopTests.setUp
     fixture = Path(__file__).with_name("mcp_fixture.py").resolve()

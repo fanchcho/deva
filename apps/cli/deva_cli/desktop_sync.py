@@ -34,8 +34,6 @@ def desktop_messages(messages):
                                                         "content": message["content"]}]})
             continue
         if pending:
-            if digest(json.dumps(pending["target"], ensure_ascii=False, indent=2).encode()) != pending["after_digest"]:
-                raise ValueError("interrupted sync target was modified")
             raise ValueError("tool results must precede next message")
         if role not in ("user", "assistant"):
             raise ValueError("unsupported message role")

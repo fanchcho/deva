@@ -35,6 +35,8 @@ flowchart TD
 | `cli.py` | 配置优先级、单次与交互入口、操作批准、退出码 | 外壳、配置、部分 IPC 调用方 |
 | `agent.py` | 系统提示、循环、工具结果回灌、逐步保存 | `agent-loop.ts`、部分 `chat-turns.ts` |
 | `provider.py` | HTTP、鉴权、超时、统一响应校验 | providers 入口与请求层 |
+| `streaming.py` | SSE 分帧、增量正文、三协议完整响应组装 | provider SSE 与事件转换 |
+| `context.py` | 近似输入预算、分块摘要、完整历史上的活动视图 | `model-view.ts`、上下文压缩的部分职责 |
 | `protocols.py` | Chat Completions、Messages、Responses 请求与响应转换 | 三个桌面 provider 适配器 |
 | `tools.py` | 工具 schema、参数检查、授权和分派 | `tool-catalog.ts`、`tools.ts` |
 | `search.py` | 工作区搜索、排除目录、执行超时 | 桌面 glob/grep 实现的部分行为 |
@@ -71,7 +73,7 @@ CLI 的通用消息结构接近 Chat Completions：`role`、`content`、`tool_ca
 
 Anthropic 返回的内容块和 Responses 返回的 output 项分别存入 assistant 消息的 `_native`。同协议后续请求优先回传它们，保留思考签名或推理状态。切换协议时只能使用通用文本与工具历史，不保证原思考状态可迁移。
 
-目前三种协议均非流式。没有迁移模型专属思考参数、自动重连、上下文溢出压缩、缓存用量统计或服务商特殊请求行为。检测到截断、未完成响应或重复工具 ID 时终止本轮，不执行其中的工具。
+三种协议均可显式开启流式；输入近似预算可触发旧上下文摘要。没有迁移模型专属思考参数、自动重连、服务端上下文溢出恢复、缓存用量统计或服务商特殊请求行为。检测到截断、未完成响应或重复工具 ID 时终止本轮，不执行其中的工具。
 
 ## 5. 配置解析与密钥
 
@@ -170,3 +172,11 @@ frontmatter 解析复用桌面的有限语法：标量、内联数组、缩进�
 非 fork 仅携带任务描述与工作区规则；fork 复制父历史并去掉正在派发的 assistant 工具批次及其结果，防止把未闭合调用送给模型。工具表收窄后，执行入口再次检查可用名称，模型猜到隐藏工具名也无法绕过。每次实际写入、命令和 MCP 操作仍使用父会话批准回调。子会话禁止递归派发、技能加载与记忆写入。
 
 子会话逐步保存完整过程，父会话只收到最后结论和子 ID；失败返回明确的未完成结果，Ctrl+C 则穿透结束进程，两层历史分别修复未完成调用。当前是前台串行，不承诺桌面并行/后台通知行为，也不直接读写桌面 data/subagents。`test_subagents.py` 覆盖父子闭环、上下文隔离、fork、工具收窄、批准继承、恢复、越权续聊、重复调用和失败保存。
+
+## 12. 流式与上下文视图
+
+Provider.complete 接受可选增量回调，发送 stream:true。streaming.py 按 SSE 空行划分事件，忽略注释并支持多行 data；Chat Completions 按工具 index 合并参数，Anthropic 按 content block index 保留思考签名和工具输入，Responses 以 response.completed 中的最终 output 为准。正文立即交给 TerminalOutput，完整消息继续走统一校验和保存流程，然后才执行工具。异常断流不提交不完整 assistant 消息，也不自动重试副作用。
+
+context.py 在每个模型步骤前估算系统提示、活动历史及工具表占用；显式预算超限时按完整工具批次选择边界。分块摘要把历史编码成数据交给同一 Provider，无工具、非流式请求。新的 context 记录保存 through、summary、prefix_digest；messages 完整保留，下一次模型调用使用摘要和边界后历史。若当前用户请求被折叠，仍以原文附上。摘要未通过大小和结果检查不会替换旧视图；活动工具表或单条记录超限会报错。
+
+这不是精确 token 计数器，也没有实现服务商上下文超限重试。摘要是一种有损模型视图，但完整记录与桌面追加同步基线不受改写。fork 继承父会话活动视图。test_streaming.py 用真实 HTTP/SSE 夹具验证提前输出、碎片参数、签名、原生状态、断流和不重复打印；test_context.py 验证分块预算、工具批次边界、恢复、历史保留、摘要失败和过期检测。

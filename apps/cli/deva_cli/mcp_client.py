@@ -3,6 +3,7 @@ import asyncio
 from concurrent.futures import Future, TimeoutError as FutureTimeout
 from contextlib import AsyncExitStack
 import json
+from importlib.metadata import version, PackageNotFoundError
 from queue import Queue
 import re
 from threading import Thread
@@ -69,9 +70,11 @@ class McpClient:
         if not self.configs:
             return self
         try:
-            import mcp  # noqa: F401
-        except ImportError:
+            installed = version("mcp")
+        except PackageNotFoundError:
             raise RuntimeError("MCP requires optional dependency: pip install './apps/cli[mcp]'") from None
+        if installed != "1.26.0":
+            raise RuntimeError("MCP requires mcp==1.26.0; install './apps/cli[mcp]' in an isolated environment")
         self.thread = Thread(target=self.worker, name="deva-mcp", daemon=True)
         self.thread.start()
         try:

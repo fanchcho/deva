@@ -49,6 +49,9 @@ def parser():
     result.add_argument("--yes", action="store_true", help="authorize writes and unsandboxed shell commands")
     result.add_argument("--max-steps", type=positive, default=20)
     result.add_argument("--timeout", type=positive, default=120, help="model request timeout in seconds")
+    result.add_argument("--stream", action="store_true", help="print model text as it arrives")
+    result.add_argument("--context-budget", type=positive,
+                        help="approximate input token budget; compact older context automatically")
     result.add_argument("--command-timeout", type=positive, default=60)
     return result
 
@@ -63,10 +66,28 @@ def approval(name, args, auto=False):
     return input().strip().lower() in ("y", "yes")
 
 
+class TerminalOutput:
+    def __init__(self):
+        self.pending = False
+
+    def __call__(self, text):
+        print(text)
+
+    def delta(self, text):
+        self.pending = True
+        print(text, end="", flush=True)
+
+    def finish(self):
+        if self.pending:
+            print(flush=True)
+            self.pending = False
+
+
 def main(argv=None):
     arguments = parser()
     args = arguments.parse_args(argv)
     mcp = None
+    output = TerminalOutput()
     try:
         if args.list_sessions:
             root = args.workspace.resolve(strict=True)
@@ -119,6 +140,8 @@ def main(argv=None):
         provider = Provider(args.base_url or selected.get("base_url") or default_url,
                             model, api_key, args.timeout, selected.get("headers"), adapter,
                             args.max_output or selected.get("max_output"))
+        provider.stream_output = args.stream
+        provider.context_budget = args.context_budget
         if selected and not api_key:
             secrets_path = desktop.home / "secrets.json"
             if secrets_path.exists() and desktop.read("secrets.json").get(selected["provider_id"]):
@@ -136,7 +159,7 @@ def main(argv=None):
             prompt = args.prompt if args.prompt is not None else sys.stdin.read()
             if not prompt.strip():
                 raise ValueError("prompt is empty")
-            run_turn(session, provider, tools, prompt, print, args.max_steps)
+            run_turn(session, provider, tools, prompt, output, args.max_steps)
             return 0
         print("Deva — /exit to quit, /session to show session ID", file=sys.stderr)
         while True:
@@ -151,8 +174,9 @@ def main(argv=None):
                 print(session.id)
             elif prompt:
                 try:
-                    run_turn(session, provider, tools, prompt, print, args.max_steps)
+                    run_turn(session, provider, tools, prompt, output, args.max_steps)
                 except (RuntimeError, OSError, ValueError) as exc:
+                    output.finish()
                     print(f"Error: {exc}", file=sys.stderr)
     except KeyboardInterrupt:
         print("\nInterrupted; session saved when available.", file=sys.stderr)
@@ -161,6 +185,7 @@ def main(argv=None):
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     finally:
+        output.finish()
         if mcp:
             mcp.close()
     return 0
