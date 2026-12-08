@@ -1,5 +1,6 @@
 """Wire formats for the desktop's three provider adapters."""
 import json
+from .attachments import wire_content
 
 
 def tool_call(ident, name, arguments):
@@ -11,7 +12,8 @@ def request_body(adapter, model, messages, specs, max_output):
     history = [m for m in messages if m["role"] != "system"]
     if adapter == "openai":
         body = {"model": model, "messages": [
-            {k: v for k, v in m.items() if k != "_native"} for m in messages],
+            {k: wire_content(adapter, v) if k == "content" else v
+             for k, v in m.items() if k != "_native"} for m in messages],
             "tools": specs, "stream": False}
         if max_output:
             body["max_completion_tokens"] = max_output
@@ -41,7 +43,9 @@ def anthropic_messages(history):
             blocks = [{"type": "tool_result", "tool_use_id": message["tool_call_id"],
                        "content": message["content"]}]
         else:
-            blocks = ([{"type": "text", "text": message["content"]}] if message.get("content") else [])
+            content = message.get("content")
+            blocks = (wire_content("anthropic", content) if isinstance(content, list)
+                      else ([{"type": "text", "text": content}] if content else []))
             for call in message.get("tool_calls") or []:
                 blocks.append({"type": "tool_use", "id": call["id"], "name": call["function"]["name"],
                                "input": json.loads(call["function"]["arguments"])})
@@ -63,7 +67,7 @@ def responses_input(history):
                            "output": message["content"]})
         else:
             if message.get("content"):
-                result.append({"role": message["role"], "content": message["content"]})
+                result.append({"role": message["role"], "content": wire_content("responses", message["content"])})
             for call in message.get("tool_calls") or []:
                 result.append({"type": "function_call", "call_id": call["id"],
                                "name": call["function"]["name"], "arguments": call["function"]["arguments"]})

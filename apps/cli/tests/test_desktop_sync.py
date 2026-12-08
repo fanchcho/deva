@@ -117,6 +117,19 @@ class DesktopSyncTests(unittest.TestCase):
         self.assertTrue(sync_session(self.desktop, restored, True)["recovered"])
         self.assertEqual(json.loads(self.source.read_text())["messages"][-1]["content"], "new answer")
 
+    def test_interrupted_sync_rejects_corrupt_target(self):
+        session = self.imported()
+        self.append_turn(session)
+        with patch("deva_cli.desktop_sync.atomic_json", side_effect=OSError("injected write failure")):
+            with self.assertRaises(OSError):
+                sync_session(self.desktop, session, True)
+        source = self.source.read_bytes()
+        session.desktop_origin["sync_pending"]["target"]["title"] = "corrupt target"
+        session.save()
+        with self.assertRaisesRegex(ValueError, "target was modified"):
+            sync_session(self.desktop, Session(self.root, session.id), True)
+        self.assertEqual(self.source.read_bytes(), source)
+
     def test_offline_and_native_history_guards(self):
         session = self.imported()
         with self.assertRaisesRegex(ValueError, "offline"):

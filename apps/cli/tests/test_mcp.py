@@ -35,6 +35,7 @@ class ConfigTests(unittest.TestCase):
         used = {"srv__echo"}
         self.assertEqual(qualified_name("srv", "echo", used), "srv__echo_2")
         self.assertEqual(qualified_name("a.b", "read/file", used), "a_b__read_file")
+        self.assertEqual(qualified_name("a", "read😀", used), "a__read__")
         a = qualified_name("long", "x" * 100, used)
         b = qualified_name("long", "x" * 99 + "y", used)
         self.assertEqual(len(a), 64)

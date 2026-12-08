@@ -16,6 +16,7 @@ from .tools import Tools
 from .mcp_client import McpClient, configured_servers
 from .subagents import Subagents
 from .checkpoints import rollback_files
+from .attachments import attach_prompt
 
 
 def positive(value):
@@ -28,6 +29,7 @@ def positive(value):
 def parser():
     result = argparse.ArgumentParser(description="Deva standalone Python CLI")
     result.add_argument("prompt", nargs="?", help="one-shot prompt; omit for interactive chat")
+    result.add_argument("--attach", type=Path, action="append", default=[], help="attach a workspace image, PDF, text or path; repeatable")
     result.add_argument("--workspace", type=Path, default=Path.cwd())
     result.add_argument("--model", default=os.environ.get("DEVA_MODEL"))
     result.add_argument("--adapter", choices=("openai", "anthropic", "responses"))
@@ -49,7 +51,7 @@ def parser():
     result.add_argument("--list-checkpoints", action="store_true", help="list file tool checkpoints; requires --resume")
     result.add_argument("--rollback-files", metavar="TOOL_CALL_ID", help="restore file-tool changes from this checkpoint onward; requires --resume")
     result.add_argument("--list-sessions", action="store_true")
-    result.add_argument("--yes", action="store_true", help="authorize writes and unsandboxed shell commands")
+    result.add_argument("--yes", action="store_true", help="approve writes, unsandboxed commands, MCP calls and requested rollback")
     result.add_argument("--max-steps", type=positive, default=20)
     result.add_argument("--timeout", type=positive, default=120, help="model request timeout in seconds")
     result.add_argument("--stream", action="store_true", help="print model text as it arrives")
@@ -168,10 +170,11 @@ def main(argv=None):
                             reserved=[s["function"]["name"] for s in tools.specs()])
             tools.mcp = mcp.start()
         print(f"Session: {session.id}", file=sys.stderr)
-        if args.prompt is not None or not sys.stdin.isatty():
-            prompt = args.prompt if args.prompt is not None else sys.stdin.read()
-            if not prompt.strip():
+        if args.prompt is not None or args.attach or not sys.stdin.isatty():
+            prompt = args.prompt if args.prompt is not None else ("" if args.attach and sys.stdin.isatty() else sys.stdin.read())
+            if not prompt.strip() and not args.attach:
                 raise ValueError("prompt is empty")
+            prompt = attach_prompt(session.workspace, prompt, args.attach)
             run_turn(session, provider, tools, prompt, output, args.max_steps)
             return 0
         print("Deva — /exit to quit, /session to show session ID", file=sys.stderr)

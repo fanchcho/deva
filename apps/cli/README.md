@@ -31,7 +31,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 配置适配目前支持 `config.json` 的 `models.activeModelId`、服务商 `apiHost`、`adapter`、模型 `maxOutput`、模型引用和自定义请求头。显式 `--model` / `DEVA_MODEL` 使用原有独立模式；覆盖地址时也必须显式指定模型，避免把桌面服务商的请求头发到另一个地址。
 
-桌面会话导入目前支持文本、无图片无签名的工具历史和单角色绑定，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。成员会话、多媒体或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，必须继续传入相同 `--deva-home`。
+桌面会话导入目前支持文本、用户图片/PDF、无图片无签名的工具历史和单角色绑定，按桌面的压缩摘要边界提取模型上下文。导入会创建独立 CLI 会话并记录来源，不回写桌面原文件；展示边车、旧压缩归档仍保存在原数据中。成员会话、工具返回图片、音视频或签名工具历史会明确拒绝导入，尚不具备完整上下文迁移能力。恢复导入后的 CLI 会话时，必须继续传入相同 `--deva-home`。
 
 ## 离线写回桌面会话
 
@@ -45,11 +45,11 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /original/workspace \
 
 这是独立的数据操作，不需要模型或 API 密钥。参数是导入后产生的 **CLI 会话 ID**；仅支持带新同步基线的导入会话，早期版本导入的会话需重新导入。原始独立 CLI 会话暂不能创建为新的桌面会话。
 
-同步只追加导入后新增的文本/普通函数调用及工具结果，保留桌面原消息、未知字段、边车和压缩归档，更新 `_index.json`；新增消息取消归档并清零旧输入 token 统计。原会话的模型等配置不自动改写。写回完成后再启动桌面载入会话。
+同步只追加导入后新增的文本、用户图片/PDF、普通函数调用及工具结果，保留桌面原消息、未知字段、边车和压缩归档，更新 `_index.json`；新增消息取消归档并清零旧输入 token 统计。原会话的模型等配置不自动改写。写回完成后再启动桌面载入会话。
 
 源文件自导入/上次同步后改变，或已同步的 CLI 历史被修改时，会拒绝覆盖。重复同步没有新增内容时不重复追加。中断后的同步意图保存在 CLI 会话中，再执行同一命令可补齐会话或索引写入；若两端同时变动则报冲突，不自动合并。
 
-含原生推理状态、签名工具、多媒体等尚无法无损转换的历史会拒绝写回。仅支持离线追加同步，不是桌面与 CLI 同时打开的实时双向同步；桌面共同锁协议仍未实现。
+含原生推理状态、签名工具、工具图片或音视频等尚无法无损转换的历史会拒绝写回。仅支持离线追加同步，不是桌面与 CLI 同时打开的实时双向同步；桌面共同锁协议仍未实现。
 
 ## 桌面角色
 
@@ -150,6 +150,19 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --resume 会话ID -
 
 这是**文件回滚**：不删改旧对话，完成后追加状态说明提醒模型重新检查文件。Shell、MCP、记忆写入和其他外部副作用不追踪、不撤销。尚未迁移桌面检查点格式、完整按轮回退、撤销回滚和保留配额。回滚需要会话锁；其冲突检查不能代替所有外部编辑器共同参与的锁协议。
 
+## 附件与桌面媒体
+
+```bash
+PYTHONPATH=apps/cli python3 -m deva_cli --attach diagram.png --attach notes.md '结合附件分析'
+PYTHONPATH=apps/cli python3 -m deva_cli --adapter responses --attach manual.pdf '解释文档'
+```
+
+`--attach` 可重复，读取当前 workspace 内的文件或目录，附带附件时运行单次任务。图片支持 PNG/JPEG/GIF/WebP，单文件上限 5 MiB；PDF 上限 20 MiB，需 Anthropic 或 Responses。Chat Completions 遇到 PDF 明确报错，避免仅传文件名却误以为模型读到了内容。模型本身仍需支持相应媒体输入。
+
+UTF-8 文本不超过 512 KiB 时注入正文；其他文件、超大文本和目录只传位置，由模型按需使用文件工具读取。类型按字节签名识别；越出 workspace 的路径、媒体类型不符或超大图片/PDF 会拒绝。当前没有图片缩放、PDF 解析/OCR、粘贴截图或音视频输入。
+
+桌面会话导入可读取用户图片/PDF 的内联 base64 和 `data/media/<hash>` 引用；按桌面算法验证 blob，缺失、损坏或越界时拒绝导入。CLI 会话内联保存媒体，因此恢复时不依赖原附件路径。离线追加同步保留原桌面 blob 引用，新媒体以桌面可读取的内联块追加，后续桌面保存可自行外置。工具结果中的图片、MCP 多媒体结果及桌面媒体 GC 尚未迁移。
+
 ## 首版能力与边界
 
 - OpenAI Chat Completions、Anthropic Messages 和 OpenAI Responses，支持多次工具调用，默认非流式，可用 `--stream` 增量输出。
@@ -163,7 +176,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --resume 会话ID -
 - `--max-steps` 默认 20，达到上限报错并保存会话；接口错误退出码 1。`--timeout` 默认 120 秒，`--command-timeout` 默认 60 秒。
 - POSIX 命令超时或中断会终止进程组；其他平台仅终止直接子进程。
 
-尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、浏览器、附件和定时任务。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
+尚未迁移：完整桌面数据双向兼容及共同锁协议、系统凭据解密、模型专属思考参数、MCP 加密凭据与多媒体、完整技能管理、角色管理及记忆自动归纳、后台子智能体及成员协作、桌面精确 token 预算与溢出恢复、桌面检查点格式与完整按轮回滚、浏览器、工具图片与音视频附件、定时任务。可通过 `--context-budget` 开启摘要压缩；尚无服务端上下文超限后的自动恢复。
 
 ## 记忆写入与并发边界
 
@@ -189,3 +202,13 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli python3 -m unittest discover -s ap
 ```
 
 测试通过本地 HTTP 模型夹具覆盖真实 CLI 子进程、工具调用回灌、会话恢复、拒绝操作、路径越界、命令超时、步数限制和接口错误。临时夹具位于仓库 `out/agent-tmp/python-cli/`。
+
+启用完整 MCP 集成测试时，使用独立环境安装 `[mcp]`；当前适配并固定 SDK 1.26.0，不与宿主的 MCP 2.x 混用：
+
+```bash
+python3 -m venv out/agent-tmp/cli-test/venv
+out/agent-tmp/cli-test/venv/bin/python -m pip install './apps/cli[mcp]'
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/python -m unittest discover -s apps/cli/tests -v
+```
+
+没有兼容 SDK 时，基础测试跳过 MCP 三项传输集成测试；这不代表 MCP 验收通过。完整测试会启动本地模型 HTTP/SSE 夹具和本地 MCP 服务器，不调用真实模型服务或使用用户密钥。

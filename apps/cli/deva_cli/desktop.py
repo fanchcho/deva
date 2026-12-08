@@ -99,7 +99,7 @@ def active_messages(messages):
     return messages
 
 
-def convert_messages(messages):
+def convert_messages(messages, desktop=None):
     """Convert text/tool history. Reject unsupported blocks rather than omit them."""
     result = []
     for message in active_messages(messages):
@@ -109,11 +109,14 @@ def convert_messages(messages):
         if isinstance(content, str):
             result.append({"role": role, "content": content})
             continue
-        texts, calls, outputs = [], [], []
+        texts, calls, outputs, media = [], [], [], []
         for part in content:
             kind = part["type"]
             if kind == "text":
                 texts.append(part["text"])
+            elif kind in ("image", "document") and role == "user" and desktop:
+                from .attachments import binary_part
+                media.append(binary_part(part, desktop))
             elif kind == "tool_use" and role == "assistant":
                 if part.get("signature"):
                     raise ValueError("signed tool history is not yet supported")
@@ -124,8 +127,11 @@ def convert_messages(messages):
             else:
                 raise ValueError(f"desktop content {kind!r} is not yet supported; source was not modified")
         result.extend(outputs)
-        if texts or calls:
-            converted = {"role": role, "content": "\n".join(texts) or None}
+        if texts or calls or media:
+            content = "\n".join(texts) or None
+            if media:
+                content = ([{"type": "text", "text": content}] if content else []) + media
+            converted = {"role": role, "content": content}
             if calls:
                 converted["tool_calls"] = calls
             result.append(converted)
@@ -148,7 +154,7 @@ def import_chat(desktop, ident, session):
         from .personas import bind_persona
         bind_persona(session, desktop, data["personaId"])
     # Desktop saves the active model prefix in messages even when older display history is split.
-    session.messages = convert_messages(data["messages"])
+    session.messages = convert_messages(data["messages"], desktop)
     session.desktop_origin = {"home": str(desktop.home), "id": ident, "model": data.get("model"),
                               "source_digest": digest(raw)}
     session.repair_pending()

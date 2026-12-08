@@ -35,7 +35,10 @@ def configured_servers(desktop, persona):
 
 def qualified_name(server, tool, used):
     def clean(value):
-        return re.sub(r"[^A-Za-z0-9_-]", "_", value) or "_"
+        # JavaScript replaces UTF-16 code units, including both halves of an astral character.
+        encoded = value.encode("utf-16-le", errors="surrogatepass")
+        units = "".join(chr(int.from_bytes(encoded[i:i+2], "little")) for i in range(0, len(encoded), 2))
+        return re.sub(r"[^A-Za-z0-9_-]", "_", units) or "_"
     base = clean(server) + "__" + clean(tool)
     if len(base) > 64:
         number = 0

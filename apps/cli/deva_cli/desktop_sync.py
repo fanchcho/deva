@@ -38,9 +38,19 @@ def desktop_messages(messages):
         if role not in ("user", "assistant"):
             raise ValueError("unsupported message role")
         content = message.get("content")
-        if content is not None and not isinstance(content, str):
-            raise ValueError("only text content can be synchronized")
         calls = message.get("tool_calls") or []
+        if isinstance(content, list) and role == "user" and not calls:
+            from .attachments import binary_part
+            blocks = []
+            for part in content:
+                if part.get("type") == "text" and isinstance(part.get("text"), str):
+                    blocks.append({"type": "text", "text": part["text"]})
+                else:
+                    blocks.append(binary_part(part))
+            result.append({"role": "user", "content": blocks})
+            continue
+        if content is not None and not isinstance(content, str):
+            raise ValueError("unsupported message content for synchronization")
         if calls:
             if role != "assistant":
                 raise ValueError("tool calls require assistant role")
@@ -107,6 +117,8 @@ def sync_session(desktop, session, offline=False):
         pending = origin.get("sync_pending")
         current = read_bytes(path)
         if pending:
+            if digest(json.dumps(pending["target"], ensure_ascii=False, indent=2).encode()) != pending["after_digest"]:
+                raise ValueError("interrupted sync target was modified")
             if digest(current) not in (pending["before_digest"], pending["after_digest"]):
                 raise ValueError("interrupted sync source differs; preserve both files and inspect conflict")
             if messages_digest(session.messages[:pending["count"]]) != pending["prefix_digest"]:
