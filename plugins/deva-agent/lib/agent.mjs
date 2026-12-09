@@ -236,7 +236,7 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
                 skillsText: await formatSkillListing({ host: run.host, log, loadSkills: host => skillsCache.get('skills', host) }),
               })
               return await runWithMcp({
-                run: { ...run, mcpOwnerUserId: plugin?.identity?.userId }, input: consumed.input, system, workspaceDir, facts, identity, log, runTurn, mcp, onToolSuccess, checkpoint, model,
+                run: { ...run, model: { ...run.model, ...(custom.contextWindow ? { contextWindow: custom.contextWindow } : {}) }, mcpOwnerUserId: plugin?.identity?.userId }, input: consumed.input, system, workspaceDir, facts, identity, log, runTurn, mcp, onToolSuccess, checkpoint, model,
               })
             })
           },

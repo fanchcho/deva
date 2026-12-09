@@ -451,3 +451,24 @@ test('global session switches model and reasoning effort each turn and lists mod
     await cleanup()
   }
 })
+
+test('runtime applies configured context budget before the model call', async () => {
+  const { dir, cleanup } = await workspace()
+  try {
+    const { run, events } = fakeRun(dir)
+    run.model.contextWindow = 10000
+    const messages = [{ role: 'user', text: 'original goal' }, ...Array.from({ length: 45 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: 'history '.repeat(200) })), { role: 'user', text: 'continue' }]
+    const original = JSON.stringify(messages)
+    let summarized = false
+    await runAgentTurn({ run, system: 'sys', workspaceDir: dir, facts: {}, depth: 1,
+      initialMessages: messages, tools: [], input: {}, model: async request => {
+        if (request.system.startsWith('Summarize records')) { summarized = true; return { text: 'Verified history summary', toolCalls: [] } }
+        assert.ok(summarized)
+        assert.ok(request.messages.length < 10)
+        assert.equal(request.messages.at(-1).text, 'continue')
+        return { text: 'done', toolCalls: [] }
+      } })
+    assert.equal(JSON.stringify(messages.slice(0, -1)), original)
+    assert.match(events.find(e => e.type === 'status').message, /mcpTools/)
+  } finally { await cleanup() }
+})

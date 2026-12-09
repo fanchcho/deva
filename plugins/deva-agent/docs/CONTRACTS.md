@@ -498,3 +498,13 @@ run result/error. No signal handler waits for asynchronous writes or extends exi
 ## 当前字段与存储对照
 
 完整 RPC/工具参数见 [RPC-TOOLS.md](RPC-TOOLS.md)。当前 MCP 合并与 enabled 语义以 [MCP-MERGED.md](MCP-MERGED.md) 为准，旧 selected 字段不影响运行时。记忆共享路径、权限与并发边界见 [README](../README.md#共享记忆与-skill-存储边界)。
+
+## Deva 0.1.18 运行时对齐
+
+模型页提供窗口分档选择和精确输入，沿用已有 `contextWindow` 字段与保存通道。
+运行循环在窗口的 80% 输入预算内构造模型视图，计算系统、工具（区分 MCP）、记忆清单、子智能体结果与消息占用，
+通过已有 `status.message` 发送估算分项。不把估算写成服务商 usage。
+超过预算时用当前模型摘要完整工具交换，保留原始请求与最新交换；摘要失败停止本次请求，
+不删除历史和 checkpoint 原文，不改写 Studio 历史。未知窗口保持原行为。
+`tool.started.input.titles` 是记忆工具的可选展示信息，实际执行仍使用原始 id 参数。
+宿主控制手机页面与流式事件的呈现；插件继续发送完整工具事件，不隐藏审批或执行证据。

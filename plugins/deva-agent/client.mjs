@@ -1672,7 +1672,16 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
     input.oninput = () => { dirty = true }
     return [id, input]
   }))
-  body.append(el('p', 'deva-value-preview', copy('仅记录长度', 'Lengths are recorded only')))
+  const contextSteps = [32000, 64000, 128000, 200000, 256000, 512000, 1000000]
+  const contextSlider = field(copy('上下文大小分档', 'Context window preset'), 'range')
+  contextSlider.min = '0'; contextSlider.max = String(contextSteps.length - 1); contextSlider.step = '1'
+  contextSlider.ariaLabel = copy('上下文大小分档', 'Context window preset')
+  contextSlider.oninput = () => {
+    limits.contextWindow.value = String(contextSteps[Number(contextSlider.value)])
+    dirty = true
+  }
+  body.append(contextSlider, el('p', 'deva-value-preview', copy('窗口用于运行时上下文压缩；精确值可手动填写', 'The window controls runtime context compaction; exact values can be entered manually')))
+
   let models = [], desktopLocal = [], dirty = false, busy = false, storedKey = false, storedBase = ''
   const refresh = () => {
     const ready = address.value.trim() && (key.value || (storedKey && address.value.trim().replace(/\/+$/, '') === storedBase))
@@ -1681,10 +1690,12 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
     search.disabled = choices.disabled = busy
     for (const card of cards.children) card.disabled = busy
     commitSelection.disabled = busy
+    contextSlider.disabled = busy
     for (const input of Object.values(limits)) input.disabled = busy
   }
   const fillLimits = model => {
     for (const [id, input] of Object.entries(limits)) input.value = model?.[id] ?? ''
+    contextSlider.value = String(contextSteps.findIndex(n => n >= (model?.contextWindow || 128000)) < 0 ? contextSteps.length - 1 : contextSteps.findIndex(n => n >= (model?.contextWindow || 128000)))
   }
   const invalidate = () => {
     models = desktopLocal = []

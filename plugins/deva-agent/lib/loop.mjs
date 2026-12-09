@@ -1,3 +1,4 @@
+import { contextBreakdown, prepareContext } from './context.mjs'
 import { approveTool } from './approval.mjs'
 /**
  * Agent 的一轮运行：模型 ↔ 工具循环。
@@ -15,7 +16,7 @@ import { createAttachmentReader, convertContent, convertHistory, refreshAttachme
 import { createHash } from 'node:crypto'
 import { executeTool, TOOL_DEFINITIONS } from './tools.mjs'
 import { formatTodos } from './interact.mjs'
-import { memoryLayers, listMemories, formatMemoryIndex } from './memory.mjs'
+import { memoryLayers, listMemories, formatMemoryIndex, scopeOfId } from './memory.mjs'
 import { memoryPromptSection } from './memory-prompt.mjs'
 import { callModel, StreamAbort } from './model.mjs'
 import { watchRepetition, cutTrailingRepetition } from './repetition.mjs'
@@ -205,7 +206,18 @@ export async function runAgentTurn({
   const callTool = execute || ((name, args, ctx) => executeTool(name, args, ctx))
   const subagentSlots = createSemaphore(SUBAGENT_CONCURRENCY)
   const usage = { inputTokens: restored?.resumed ? null : 0, outputTokens: restored?.resumed ? null : 0, cacheReadTokens: restored?.resumed ? null : 0 }
+  const requestIndex = messages.findLastIndex(m => m.role === 'user' && !m.text?.startsWith('【记忆】'))
+  const contextState = { through: 0, summary: '', requestIndex, request: messages[requestIndex] }
   let sawUsage = false
+  const accountUsage = reading => {
+    if (reading) sawUsage = true
+    for (const key of Object.keys(usage)) {
+      const value = reading?.[key]
+      const total = usage[key]
+      usage[key] = total !== null && Number.isSafeInteger(value) && value >= 0 && Number.isSafeInteger(total + value)
+        ? total + value : null
+    }
+  }
   let reply = restored?.reply || ''
   let finishReason = 'stop'
   /** 本轮已因复读丢弃重试过一步（每轮至多一次；重试仍复读说明模型已退化，再试无益）。 */
@@ -225,7 +237,9 @@ export async function runAgentTurn({
     // 第一步的索引已随用户消息发出；此后只在记忆被写/删后重读，避免每步重复读同一份索引。
     if (step > 0) await pushMemoryIndex()
     systemText = await composeSystem()
-    await emit({ type: 'status', phase: 'thinking' })
+    const modelMessages = await prepareContext({ model, run, system: systemText, tools, messages, state: contextState, onUsage: accountUsage })
+    const breakdown = contextBreakdown(systemText, tools, modelMessages, extraTools)
+    await emit({ type: 'status', phase: 'thinking', message: `Context (estimated): ${JSON.stringify(breakdown)}` })
     let streamed = ''
     // 本步开始前的完整回复：复读重试/截断都从它接着算，别把上一步的文字算进来。
     const replyBeforeStep = reply
@@ -242,7 +256,7 @@ export async function runAgentTurn({
         baseUrl: run.model?.baseUrl,
         token: run.model?.token,
         system: systemText,
-        messages,
+        messages: modelMessages,
         tools,
         signal: run.signal,
         onDelta: async delta => {
@@ -269,13 +283,7 @@ export async function runAgentTurn({
       result = null
     }
     checkCancelled(run.signal)
-    if (result?.usage) sawUsage = true
-    for (const key of Object.keys(usage)) {
-      const value = result?.usage?.[key]
-      const total = usage[key]
-      usage[key] = total !== null && Number.isSafeInteger(value) && value >= 0 && Number.isSafeInteger(total + value)
-        ? total + value : null
-    }
+    accountUsage(result?.usage)
     if (looped) {
       run.log?.warn?.(`deva: 回复复读（${looped.channel}），掐断本步`)
       // 复读段已经画到界面上了（插件没有 stream_reset），只能丢弃本步重试一次；仍复读就截到第一份收尾。
@@ -328,7 +336,19 @@ export async function runAgentTurn({
     const parsedCalls = toolCalls.map(call => ({ call, parsed: parseArguments(call.arguments) }))
     const canRunParallel = parsedCalls.length > 1 && parsedCalls.every(({ call, parsed }) => parsed.ok && !call.broken && PARALLEL_SAFE.has(call.name))
     for (const { call } of parsedCalls) {
-      await emit({ type: 'tool.started', callId: call.id, name: call.name, input: safeArgs(call.arguments) })
+      const displayInput = safeArgs(call.arguments)
+      if (memoryCtx && ['memory_read', 'memory_write', 'memory_delete'].includes(call.name)) {
+        const ids = Array.isArray(displayInput.ids) ? displayInput.ids : displayInput.id ? [displayInput.id] : []
+        const titles = []
+        for (const id of ids) {
+          if (typeof id !== 'string') continue
+          const entries = await listMemories(scopeOfId(id), memoryCtx).catch(() => [])
+          const entry = entries.find(item => item.id === id)
+          if (entry) titles.push(entry.title)
+        }
+        if (titles.length) displayInput.titles = titles
+      }
+      await emit({ type: 'tool.started', callId: call.id, name: call.name, input: displayInput })
     }
 
     /** 跑一次工具；返回要回灌给模型的内容，并就地发出 completed/failed。 */

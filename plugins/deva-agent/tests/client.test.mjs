@@ -266,7 +266,7 @@ test('model view reads custom settings, keeps the key field empty and saves via 
   const selects = findAll(root, node => node.tag === 'select' && node.size !== 5)
   assert.equal(selects.length, 2, '模型设置包含桌面默认模型和强度下拉')
   assert.deepEqual(selects[1].children.map(option => option.value), ['', 'low', 'medium', 'high', 'xhigh', 'max'])
-  const [address, model, password, clear] = findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number'].includes(node.type))
+  const [address, model, password, clear] = findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number', 'range'].includes(node.type))
   assert.deepEqual([address.type, model.type, password.type, clear.type], ['url', 'text', 'password', 'checkbox'])
   assert.equal(password.autocomplete, 'new-password')
   assert.equal(password.value, '')
@@ -298,7 +298,7 @@ test('model view displays the admin network gate without a self-approval checkbo
       return { ...settings, error: { field: 'allowNonPublic', code: 'confirmation-required', message: 'server zh' } }
     }, { view: 'model' })
     const root = await mountPage(ctx)
-    const [address, model, , clear, allow] = findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number'].includes(node.type))
+    const [address, model, , clear, allow] = findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number', 'range'].includes(node.type))
     assert.equal(clear.type, 'checkbox')
     assert.equal(allow, undefined)
     const [save] = findAll(root, node => node.tag === 'button' && !node.className?.includes('deva-model-discover'))
@@ -383,7 +383,7 @@ test('model view shows an old catalog selection as inactive without populating t
   }, { view: 'model' })
   const root = await mountPage(ctx)
   assert.ok(findAll(root, node => node.className === 'deva-status' && /旧版 Studio 目录模型已停用/.test(node.textContent)).length)
-  assert.ok(findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number'].includes(node.type)).every(input => !input.value))
+  assert.ok(findAll(root, node => node.tag === 'input' && !node.readOnly && !['search', 'number', 'range'].includes(node.type)).every(input => !input.value))
 })
 
 test('model diagnostics retain the file path without a cross-app introduction in each locale', async () => {
@@ -1179,4 +1179,15 @@ test('deduplication joins overlapping skill ids and paths without losing warning
   assert.equal(result[0].validationError, 'bad')
   assert.equal(result[0].readOnly, true)
   assert.equal(JSON.stringify(rows), before)
+})
+
+
+test('context slider updates the exact model window input', async () => {
+  const root = await mountPage(fakeContext('en', async () => ({ baseUrl: '', modelName: '', hasApiKey: false }), { view: 'model' }))
+  const slider = findAll(root, node => node.tag === 'input' && node.type === 'range')[0]
+  assert.ok(slider)
+  slider.value = '4'
+  slider.oninput()
+  const window = findAll(root, node => node.tag === 'input' && node.ariaLabel === 'Context window (tokens)')[0]
+  assert.equal(window.value, '256000')
 })
