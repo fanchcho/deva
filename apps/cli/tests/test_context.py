@@ -81,3 +81,24 @@ class ContextTests(unittest.TestCase):
         model.context_budget = 100
         with session.turn_lock(), self.assertRaisesRegex(RuntimeError, "record exceeds"):
             prepare_context(session, model, {"role": "system", "content": "system"}, [])
+
+    def test_manual_compaction_below_budget_preserves_completed_turn(self):
+        session = self.history()
+        session.messages.append({'role': 'assistant', 'content': 'finished'})
+        model, calls = self.model()
+        model.context_budget = 10000
+        with session.turn_lock():
+            view = prepare_context(session, model, {'role': 'system', 'content': 'sys'}, [], force=True)
+        self.assertTrue(calls)
+        self.assertEqual(view[-1]['content'], 'finished')
+        self.assertIn(session.messages[-2], view)
+        self.assertEqual(len(session.messages), 4)
+
+    def test_breakdown_counts_fixed_and_mcp_costs(self):
+        from deva_cli.context import context_breakdown
+        specs = [{'function': {'name': 'read_file'}}, {'function': {'name': 'server__tool'}}]
+        result = context_breakdown({'role': 'system', 'content': 'instructions'}, specs, self.history().messages)
+        self.assertGreater(result['system'], 0)
+        self.assertGreater(result['mcpTools'], 0)
+        self.assertGreater(result['tools'], 0)
+        self.assertGreater(result['messages'], 0)

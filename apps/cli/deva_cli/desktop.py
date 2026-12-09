@@ -55,7 +55,10 @@ class Desktop:
             maximum = definition.get("maxOutput")
             if not isinstance(maximum, int) or isinstance(maximum, bool) or not 256 <= maximum <= 2_000_000:
                 maximum = None
-            return {"model": mid, "base_url": provider["apiHost"], "provider_id": pid,
+            window = definition.get("contextWindow")
+            if type(window) is not int or not 1000 <= window <= 20_000_000:
+                window = None
+            return {"context_window": window, "model": mid, "base_url": provider["apiHost"], "provider_id": pid,
                     "adapter": adapter, "max_output": maximum, "headers": headers(provider.get("headers"))}
         raise ValueError("desktop model reference not found: " + reference)
 

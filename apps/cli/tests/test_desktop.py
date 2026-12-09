@@ -26,6 +26,12 @@ class DesktopTests(unittest.TestCase):
         (self.home / "config.json").write_text(json.dumps(self.config))
         self.desktop = Desktop(self.home)
 
+    def test_context_window_is_read_and_validated(self):
+        for value, expected in [(128000, 128000), (True, None), (999, None), (20000001, None)]:
+            self.config["models"]["providers"][0]["models"][0]["contextWindow"] = value
+            (self.home / "config.json").write_text(json.dumps(self.config))
+            self.assertEqual(self.desktop.model()["context_window"], expected)
+
     def test_desktop_model_reference_and_headers(self):
         selected = self.desktop.model()
         self.assertEqual(selected["model"], "model:variant")

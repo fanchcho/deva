@@ -63,11 +63,12 @@ def summarize(provider, messages, previous, budget):
     return flush(chunk, summary) if chunk else summary
 
 
-def prepare_context(session, provider, system, specs):
+def prepare_context(session, provider, system, specs, force=False):
     history = active_history(session)
     budget = getattr(provider, "context_budget", None)
-    if not budget or estimate([system, *history, {"tools": specs}]) <= budget:
+    if not force and (not budget or estimate([system, *history, {"tools": specs}]) <= budget):
         return [system, *history]
+    budget = budget or 128_000
     previous = session.context or {"through": 0, "summary": ""}
     pending, cuts = set(), []
     for i, message in enumerate(session.messages):
@@ -90,4 +91,32 @@ def prepare_context(session, provider, system, specs):
         session.context = old
         raise RuntimeError("active turn or tool definitions exceed --context-budget after compaction")
     session.save()
+    return result
+
+
+def context_breakdown(system, specs, messages):
+    """Disjoint estimated categories, using the same estimator as compaction."""
+    system = dict(system)
+    listings = 0
+    marker = "\nAvailable custom skills (load with skill tool): "
+    if marker in system.get("content", ""):
+        system["content"], listing = system["content"].split(marker, 1)
+        listings = estimate(marker + listing)
+    result = dict(system=estimate(system), tools=0, mcpTools=0, listings=listings, subagents=0, messages=0)
+    child_ids = {c["id"] for m in messages for c in m.get("tool_calls", [])
+                 if c["function"]["name"] in ("run_subagent", "send_to_subagent")}
+    for spec in specs:
+        name = spec["function"]["name"]
+        result["mcpTools" if "__" in name else "tools"] += estimate(spec)
+    for message in messages:
+        category = "messages"
+        if message.get("tool_call_id") in child_ids:
+            category = "subagents"
+        message = dict(message)
+        calls = message.get("tool_calls", [])
+        child_calls = [c for c in calls if c["id"] in child_ids]
+        if child_calls:
+            result["subagents"] += estimate(child_calls)
+            message["tool_calls"] = [c for c in calls if c["id"] not in child_ids]
+        result[category] += estimate(message)
     return result

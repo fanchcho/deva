@@ -27,7 +27,7 @@ def refresh_runtime(args, desktop, session, provider, tools):
         "https://api.anthropic.com" if adapter == "anthropic" else "https://api.openai.com/v1")
     fresh = Provider(url, args.model or selected["model"], key, args.timeout,
                      selected.get("headers"), adapter, args.max_output or selected.get("max_output"))
-    fresh.stream_output, fresh.context_budget = args.stream, args.context_budget
+    fresh.stream_output, fresh.context_budget = args.stream, args.context_budget or selected.get("context_window")
     provider.__dict__.update(fresh.__dict__)
     if args.mcp:
         configs = configured_servers(desktop, persona)

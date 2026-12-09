@@ -99,6 +99,19 @@ class CliTests(unittest.TestCase):
         saved = next((self.workspace / ".deva/cli/sessions").glob("*.json"))
         self.assertEqual(json.loads(saved.read_text())["messages"][-1]["content"], "Hi")
 
+    def test_context_commands_execute_without_sending_commands_to_model(self):
+        from io import StringIO
+        output = StringIO()
+        with patch("sys.stdin.isatty", return_value=True), \
+                patch("sys.stdout", output), \
+                patch("builtins.input", side_effect=["hello", "/context 128000", "/compact", "/exit"]), \
+                patch.object(Provider, "complete", return_value={"role": "assistant", "content": "Summary"}) as model:
+            self.assertEqual(main(["--workspace", str(self.workspace), "--model", "test"]), 0)
+        self.assertEqual(model.call_count, 2)
+        self.assertIn('"budget": 128000', output.getvalue())
+        saved = next((self.workspace / ".deva/cli/sessions").glob("*.json"))
+        self.assertTrue(json.loads(saved.read_text())["context"])
+
     def server(self, replies):
         requests = []
         class Handler(BaseHTTPRequestHandler):

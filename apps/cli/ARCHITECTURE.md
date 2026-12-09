@@ -272,3 +272,10 @@ Jobs 复用父线程队列传递成员问题；工作线程只等待 Event，父
 `scripts/studio_api_smoke.py` 是显式执行的真实 API 检查入口，复用 Provider 的 HTTP 请求、SSE 解析与协议转换；每协议检查普通文本、流式增量、工具调用参数及结果回传，失败退出非零。使用环境变量传入网关 Base URL、完整模型 ID 和独立 Model API Key；不复用 Studio MCP 的登录令牌，不自动创建或修改账号密钥。普通回归测试仅验证脚本的控制流程、缺失凭据和输出脱敏，不发起计费请求。
 
 通过 Studio 连接器完成真实请求时，可把返回正文作为临时夹具交给 Python 原有解析器核验，但这只能证明网关响应与协议适配兼容，不能替代 Python 直连认证及网络环境验证。真实服务调用的结果和边界记入对应 Git 提交。
+
+### 0.1.18 上下文入口
+
+`agent.build_system` 共用于对话和终端上下文命令；`context.context_breakdown` 只读计算分项，
+`prepare_context(force=True)` 提供手动压缩。`/compact` 在会话锁内执行，复用摘要失败回退与
+历史指纹校验，不将管理命令写成用户消息。`Desktop.model` 读取并校验 `contextWindow`，
+`runtime.refresh_runtime` 每轮刷新；显式 CLI 预算优先。预算只影响模型视图，不截断磁盘记录。

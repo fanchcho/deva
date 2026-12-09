@@ -11,15 +11,7 @@ def run_turn(session, provider, tools, prompt, emit, max_steps=20, system_overri
 
 def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_override=None):
     session.messages.append({"role": "user", "content": prompt})
-    system = {"role": "system", "content": (
-        "You are Deva, a coding assistant. Use tools to inspect before editing. "
-        "Work only in the workspace: " + str(session.workspace) + ". "
-        "Honor workspace AGENTS.md instructions. Never claim actions without tool evidence. "
-        "Read/write tools are workspace scoped; shell execution is not sandboxed. "
-        "Respect denied tools and report incomplete work honestly.")}
-    instructions = session.workspace / "AGENTS.md"
-    if instructions.is_file() and instructions.resolve().is_relative_to(session.workspace):
-        system["content"] += "\nWorkspace instructions:\n" + instructions.read_text(encoding="utf-8")
+    system = build_system(session)
     try:
         if tools.extensions:
             system["content"] += tools.extensions.context()
@@ -71,3 +63,16 @@ def run_locked_turn(session, provider, tools, prompt, emit, max_steps, system_ov
     finally:
         session.repair_pending()
         session.save()
+
+
+def build_system(session):
+    system = {"role": "system", "content": (
+        "You are Deva, a coding assistant. Use tools to inspect before editing. "
+        "Work only in the workspace: " + str(session.workspace) + ". "
+        "Honor workspace AGENTS.md instructions. Never claim actions without tool evidence. "
+        "Read/write tools are workspace scoped; shell execution is not sandboxed. "
+        "Respect denied tools and report incomplete work honestly.")}
+    instructions = session.workspace / "AGENTS.md"
+    if instructions.is_file() and instructions.resolve().is_relative_to(session.workspace):
+        system["content"] += "\nWorkspace instructions:\n" + instructions.read_text(encoding="utf-8")
+    return system

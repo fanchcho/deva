@@ -308,3 +308,11 @@ python3 apps/cli/scripts/studio_api_smoke.py --adapter responses
 脚本复用 CLI Provider、流式解析和工具历史转换；Anthropic 自动去掉 Base URL 最后的 `/v1`，避免重复路径。缺少配置返回退出码 2，任何探针失败返回 1，全部通过返回 0；只输出检查状态及异常类型，不输出密钥或服务器错误正文。模型未按要求调用探针工具时判失败，不把纯文本回复视为工具支持。
 
 Studio MCP 连接器的已登录授权与 Python 直连 Model API Key 是两条认证路径：连接器测试通过不能替代本脚本的直连验证。已有 CLI 连接 Studio 时，Chat Completions/Responses 使用上述完整 Base URL；Anthropic 的 CLI `--base-url` 使用去掉末尾 `/v1` 的路径。
+
+### 0.1.18 上下文行为
+
+交互终端支持 `/context` 查看系统、内置工具、MCP、清单、子智能体和消息的估算占用；
+`/context 128000` 调整本进程的输入预算，`/compact` 主动摘要已完成的历史（包括长工具回合）。
+摘要不删除会话原文，失败不替换已有摘要。命令行 `--context-budget` 或交互预算优先；
+未覆盖时读取桌面模型 `contextWindow`，下一轮刷新桌面配置后生效。
+分项为估算，不是服务商实际 token 计费数据；窗口缩放和手机页面呈现仍属桌面/宿主界面。

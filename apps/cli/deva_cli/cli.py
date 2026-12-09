@@ -204,7 +204,7 @@ def main(argv=None, unattended=False):
                             model, api_key, args.timeout, selected.get("headers"), adapter,
                             args.max_output or selected.get("max_output"))
         provider.stream_output = args.stream
-        provider.context_budget = args.context_budget
+        provider.context_budget = args.context_budget or selected.get("context_window")
         extensions = Extensions(desktop, session.workspace, persona, (args.desktop_write_offline or args.desktop_live) and not unattended) if desktop else None
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         tools.session = session
@@ -234,7 +234,7 @@ def main(argv=None, unattended=False):
             run_turn(session, provider, tools, prompt, output, args.max_steps)
             share_turn(desktop, session)
             return 0
-        print("Deva — /exit to quit, /session to show session ID", file=sys.stderr)
+        print("Deva — /exit, /session, /context, /context NUMBER, /compact", file=sys.stderr)
         while True:
             print("you> ", end="", file=sys.stderr, flush=True)
             try:
@@ -245,6 +245,25 @@ def main(argv=None, unattended=False):
                 return 0
             if prompt == "/session":
                 print(session.id)
+            elif prompt == "/context" or prompt.startswith("/context ") or prompt == "/compact":
+                from .context import active_history, context_breakdown, prepare_context
+                from .agent import build_system
+                try:
+                    if prompt.startswith("/context "):
+                        value = positive(prompt.split(maxsplit=1)[1])
+                        args.context_budget = provider.context_budget = value
+                    refresh_runtime(args, desktop, session, provider, tools)
+                    system = build_system(session)
+                    if tools.extensions:
+                        system["content"] += tools.extensions.context()
+                    with session.turn_lock():
+                        if prompt == "/compact":
+                            prepare_context(session, provider, system, tools.specs(), force=True)
+                        breakdown = context_breakdown(system, tools.specs(), active_history(session))
+                        print(json.dumps({"estimated": True, "budget": provider.context_budget,
+                                          "used": sum(breakdown.values()), "breakdown": breakdown}, ensure_ascii=False))
+                except (RuntimeError, OSError, ValueError, argparse.ArgumentTypeError) as exc:
+                    print(f"Error: {exc}", file=sys.stderr)
             elif prompt:
                 try:
                     refresh_runtime(args, desktop, session, provider, tools)
