@@ -7,7 +7,7 @@ import sys
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from deva_cli.provider import Provider
+from deva_cli.infrastructure.models.provider import Provider
 
 TOKEN = 'STUDIO_OK'
 TOOL_TOKEN = 'STUDIO_TOOL_OK'

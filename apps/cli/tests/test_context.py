@@ -2,9 +2,9 @@ import json
 import unittest
 
 import test_desktop
-from deva_cli.context import active_history, estimate, prepare_context
-from deva_cli.protocols import tool_call
-from deva_cli.session import Session
+from deva_cli.core.context import active_history, estimate, prepare_context
+from deva_cli.infrastructure.models.protocols import tool_call
+from deva_cli.infrastructure.persistence.session import Session
 
 
 class ContextTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(len(session.messages), 4)
 
     def test_breakdown_counts_fixed_and_mcp_costs(self):
-        from deva_cli.context import context_breakdown
+        from deva_cli.core.context import context_breakdown
         specs = [{'function': {'name': 'read_file'}}, {'function': {'name': 'server__tool'}}]
         result = context_breakdown({'role': 'system', 'content': 'instructions'}, specs, self.history().messages)
         self.assertGreater(result['system'], 0)

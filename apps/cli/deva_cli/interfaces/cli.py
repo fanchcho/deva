@@ -5,21 +5,21 @@ import os
 from pathlib import Path
 import sys
 from contextlib import ExitStack
-from .data_lock import data_home_lock
+from deva_cli.infrastructure.persistence.data_lock import data_home_lock
 
-from .agent import run_turn
-from .desktop import Desktop, import_chat
-from .desktop_sync import sync_session
-from .extensions import Extensions
-from .provider import Provider
-from .personas import bind_persona, list_personas, selected_desktop_model
-from .session import Session
-from .tools import Tools
-from .mcp_client import McpClient, configured_servers
-from .subagents import Subagents
-from .checkpoints import rollback_files
-from .attachments import attach_prompt
-from .runtime import refresh_runtime, share_turn
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.desktop.desktop import Desktop, import_chat
+from deva_cli.infrastructure.desktop.desktop_sync import sync_session
+from deva_cli.infrastructure.desktop.extensions import Extensions
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.desktop.personas import bind_persona, list_personas, selected_desktop_model
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
+from deva_cli.infrastructure.mcp_client import McpClient, configured_servers
+from deva_cli.application.subagents import Subagents
+from deva_cli.infrastructure.persistence.checkpoints import rollback_files
+from deva_cli.core.attachments import attach_prompt
+from deva_cli.application.runtime import refresh_runtime, share_turn
 
 
 def positive(value):
@@ -125,10 +125,10 @@ def main(argv=None, unattended=False):
         if args.desktop_live:
             if not desktop or args.desktop_write_offline:
                 arguments.error("--desktop-live requires --deva-home and cannot be combined with --desktop-write-offline")
-            from .desktop_live import LiveDesktop
+            from deva_cli.infrastructure.desktop.desktop_live import LiveDesktop
             desktop = LiveDesktop(args.deva_home)
         if desktop:
-            from .credentials import Credentials
+            from deva_cli.infrastructure.desktop.credentials import Credentials
             desktop.credentials = Credentials(desktop, args.desktop_user_data, args.credential_app)
         if desktop and args.desktop_write_offline:
             data_locks.enter_context(data_home_lock(desktop.home))
@@ -137,7 +137,8 @@ def main(argv=None, unattended=False):
                 or args.list_tasks or args.run_due_tasks) and not desktop:
             arguments.error("desktop operations require --deva-home or DEVA_HOME")
         if args.list_tasks or args.run_due_tasks:
-            from .tasks import read_tasks, run_due, run_task_cli
+            from deva_cli.application.tasks import read_tasks, run_due
+            from deva_cli.interfaces.task_runner import run_task_cli
             if args.prompt or args.resume or args.import_desktop_session or args.attach:
                 arguments.error("task operations are separate from prompt, resume, import and attachments")
             if args.list_tasks:
@@ -162,7 +163,7 @@ def main(argv=None, unattended=False):
                 arguments.error("use --exchange-desktop-session with --desktop-live")
             if args.resume or args.import_desktop_session or args.prompt:
                 arguments.error("sync is a separate operation; omit prompt, --resume and --import-desktop-session")
-            from .desktop_exchange import exchange_session
+            from deva_cli.infrastructure.desktop.desktop_exchange import exchange_session
             operation = exchange_session if args.exchange_desktop_session else sync_session
             result = operation(desktop, Session(args.workspace, args.exchange_desktop_session or args.sync_desktop_session), args.desktop_write_offline)
             print(json.dumps(result, ensure_ascii=False))
@@ -209,15 +210,15 @@ def main(argv=None, unattended=False):
         tools = Tools(session.workspace, lambda name, values: approval(name, values, args.yes), args.command_timeout, extensions)
         tools.session = session
         if not unattended and sys.stdin.isatty():
-            from .interaction import terminal_ask
+            from deva_cli.interfaces.terminal import terminal_ask
             tools.ask_user = terminal_ask
         if args.browser:
-            from .browser import Browser
+            from deva_cli.capabilities.browser import Browser
             browser = Browser(session, tools.approve)
             tools.browser = browser
         tools.subagents = Subagents(session, provider, tools, args.max_steps)
         children = tools.subagents
-        from .members import Members
+        from deva_cli.application.members import Members
         tools.members = Members(session, children, desktop)
         if args.mcp:
             mcp = McpClient(configured_servers(desktop, persona), session.workspace, tools.approve,
@@ -246,8 +247,8 @@ def main(argv=None, unattended=False):
             if prompt == "/session":
                 print(session.id)
             elif prompt == "/context" or prompt.startswith("/context ") or prompt == "/compact":
-                from .context import active_history, context_breakdown, prepare_context
-                from .agent import build_system
+                from deva_cli.core.context import active_history, context_breakdown, prepare_context
+                from deva_cli.core.agent import build_system
                 try:
                     if prompt.startswith("/context "):
                         value = positive(prompt.split(maxsplit=1)[1])

@@ -5,9 +5,9 @@ import re
 import time
 from copy import deepcopy
 
-from .storage import atomic_json, file_lock, read_bytes
-from .data_lock import desktop_writer
-from .collaboration_store import portable_members
+from deva_cli.infrastructure.persistence.storage import atomic_json, file_lock, read_bytes
+from deva_cli.infrastructure.persistence.data_lock import desktop_writer
+from deva_cli.infrastructure.desktop.collaboration_store import portable_members
 
 
 def digest(raw):
@@ -37,7 +37,7 @@ def desktop_messages(messages):
         content = message.get("content")
         calls = message.get("tool_calls") or []
         if isinstance(content, list) and role == "user" and not calls:
-            from .attachments import binary_part
+            from deva_cli.core.attachments import binary_part
             blocks = []
             for part in content:
                 if part.get("type") == "text" and isinstance(part.get("text"), str):

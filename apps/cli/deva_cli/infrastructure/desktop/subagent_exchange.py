@@ -6,11 +6,11 @@ import hashlib
 import re
 import time
 
-from .data_lock import data_home_lock
-from .desktop import convert_messages
-from .desktop_sync import desktop_messages, messages_digest
-from .session import Session
-from .storage import atomic_json, file_lock, read_bytes
+from deva_cli.infrastructure.persistence.data_lock import data_home_lock
+from deva_cli.infrastructure.desktop.desktop import convert_messages
+from deva_cli.infrastructure.desktop.desktop_sync import desktop_messages, messages_digest
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.infrastructure.persistence.storage import atomic_json, file_lock, read_bytes
 
 
 def location(desktop, parent_id, ident):

@@ -7,9 +7,9 @@ import sys
 from unittest.mock import patch
 
 import test_desktop
-from deva_cli.desktop import import_chat
-from deva_cli.desktop_sync import sync_session, desktop_messages
-from deva_cli.session import Session
+from deva_cli.infrastructure.desktop.desktop import import_chat
+from deva_cli.infrastructure.desktop.desktop_sync import sync_session, desktop_messages
+from deva_cli.infrastructure.persistence.session import Session
 
 
 class DesktopSyncTests(unittest.TestCase):
@@ -98,7 +98,7 @@ class DesktopSyncTests(unittest.TestCase):
     def test_recover_after_chat_write_before_index_update(self):
         session = self.imported()
         self.append_turn(session)
-        with patch("deva_cli.desktop_sync.update_index", side_effect=OSError("injected index failure")):
+        with patch("deva_cli.infrastructure.desktop.desktop_sync.update_index", side_effect=OSError("injected index failure")):
             with self.assertRaises(OSError):
                 sync_session(self.desktop, session, True)
         before = self.source.read_bytes()
@@ -110,7 +110,7 @@ class DesktopSyncTests(unittest.TestCase):
     def test_recover_before_chat_write(self):
         session = self.imported()
         self.append_turn(session)
-        with patch("deva_cli.desktop_sync.atomic_json", side_effect=OSError("injected write failure")):
+        with patch("deva_cli.infrastructure.desktop.desktop_sync.atomic_json", side_effect=OSError("injected write failure")):
             with self.assertRaises(OSError):
                 sync_session(self.desktop, session, True)
         restored = Session(self.root, session.id)
@@ -120,7 +120,7 @@ class DesktopSyncTests(unittest.TestCase):
     def test_interrupted_sync_rejects_corrupt_target(self):
         session = self.imported()
         self.append_turn(session)
-        with patch("deva_cli.desktop_sync.atomic_json", side_effect=OSError("injected write failure")):
+        with patch("deva_cli.infrastructure.desktop.desktop_sync.atomic_json", side_effect=OSError("injected write failure")):
             with self.assertRaises(OSError):
                 sync_session(self.desktop, session, True)
         source = self.source.read_bytes()
@@ -134,7 +134,7 @@ class DesktopSyncTests(unittest.TestCase):
         session = self.imported()
         with self.assertRaisesRegex(ValueError, "offline"):
             sync_session(self.desktop, session)
-        from deva_cli.desktop import convert_messages
+        from deva_cli.infrastructure.desktop.desktop import convert_messages
         native = [{"role": "assistant", "content": "x", "_native": {
             "adapter": "responses", "output": [{"type": "reasoning", "encrypted_content": "opaque"}]}}]
         self.assertEqual(convert_messages(desktop_messages(native)), native)

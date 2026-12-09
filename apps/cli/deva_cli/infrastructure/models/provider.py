@@ -3,8 +3,8 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
-from .protocols import request_body, response_message
-from .streaming import receive_stream
+from deva_cli.infrastructure.models.protocols import request_body, response_message
+from deva_cli.infrastructure.models.streaming import receive_stream
 
 
 class Provider:

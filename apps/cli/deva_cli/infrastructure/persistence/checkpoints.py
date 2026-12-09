@@ -4,7 +4,7 @@ import hashlib
 import stat
 import time
 
-from .storage import atomic_bytes, read_bytes
+from deva_cli.infrastructure.persistence.storage import atomic_bytes, read_bytes
 
 MAX_BYTES = 5 * 1024 * 1024
 

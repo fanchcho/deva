@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import patch
 
 import test_desktop
-from deva_cli.cli import main
-from deva_cli.provider import Provider
-from deva_cli.schedule import next_run, parse_cron
-from deva_cli.tasks import run_due
+from deva_cli.interfaces.cli import main
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.core.schedule import next_run, parse_cron
+from deva_cli.application.tasks import run_due
 
 
 def timestamp(text):
@@ -56,7 +56,7 @@ class TaskTests(unittest.TestCase):
         self.task()
         now = timestamp("2026-12-08T12:16:00+00:00")
         calls = []
-        with patch("deva_cli.tasks.time.time", return_value=now / 1000):
+        with patch("deva_cli.application.tasks.time.time", return_value=now / 1000):
             result = run_due(self.desktop, lambda task: calls.append(task["id"]) or "done\nmore", True, True, now)
             self.assertEqual(run_due(self.desktop, lambda _: self.fail("replayed"), True, True, now), [])
         self.assertEqual(calls, ["scheduled"])

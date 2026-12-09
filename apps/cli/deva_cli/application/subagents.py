@@ -3,9 +3,9 @@ from copy import deepcopy
 import hashlib
 import json
 
-from .agent import run_turn
-from .session import Session
-from .context import active_history
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.core.context import active_history
 
 READ_TOOLS = {"read_file", "list_dir", "glob", "grep", "run_command"}
 EXCLUDED = {"ask_user", "run_subagent", "send_to_subagent", "stop_subagent", "subagent_status", "skill", "memory_write", "memory_delete",
@@ -69,7 +69,7 @@ class Subagents:
         self.parent, self.provider, self.tools = parent, provider, tools
         self.max_steps = max_steps
         self.system = ""
-        from .jobs import Jobs
+        from deva_cli.application.jobs import Jobs
         self.jobs = Jobs(parent, provider, tools, max_steps)
         self.members = None
         self.emit = None
@@ -100,17 +100,17 @@ class Subagents:
             try:
                 child = Session(self.parent.workspace, args["to"])
             except FileNotFoundError:
-                from .subagent_exchange import import_subagent
+                from deva_cli.infrastructure.desktop.subagent_exchange import import_subagent
                 child = import_subagent(self, args["to"])
         if not child.subagent or child.subagent["parent"] != self.parent.id:
             if name != "send_to_subagent" or not self.parent.desktop_origin or not self.tools.extensions:
                 raise ValueError("subagent does not belong to this parent session")
-            from .subagent_exchange import import_subagent
+            from deva_cli.infrastructure.desktop.subagent_exchange import import_subagent
             child = import_subagent(self, args["to"])
         if child.id in self.jobs.active:
             raise ValueError("child is busy; wait for completion before continuing")
         if name == "send_to_subagent":
-            from .subagent_exchange import refresh_subagent
+            from deva_cli.infrastructure.desktop.subagent_exchange import refresh_subagent
             refresh_subagent(self, child)
         if call_id:
             ids = child.subagent.setdefault("tool_ids", [child.subagent.get("origin_tool_id", call_id)])

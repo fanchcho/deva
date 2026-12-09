@@ -5,10 +5,10 @@ import threading
 import unittest
 
 import test_cli
-from deva_cli.agent import run_turn
-from deva_cli.provider import Provider
-from deva_cli.session import Session
-from deva_cli.streaming import events, receive_stream
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.infrastructure.models.streaming import events, receive_stream
 
 
 def wire(*items):

@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from deva_cli.cli import main
-from deva_cli.desktop import Desktop, active_messages, convert_messages, headers, import_chat
-from deva_cli.provider import Provider
-from deva_cli.session import Session
+from deva_cli.interfaces.cli import main
+from deva_cli.infrastructure.desktop.desktop import Desktop, active_messages, convert_messages, headers, import_chat
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.persistence.session import Session
 
 TEMP = Path(__file__).resolve().parents[3] / "out/agent-tmp/python-cli"
 

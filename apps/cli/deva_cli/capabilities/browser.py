@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from uuid import uuid4
 
-from .storage import file_lock
+from deva_cli.infrastructure.persistence.storage import file_lock
 
 ACTIONS = {"open", "snapshot", "click", "type", "select", "press", "scroll", "back", "forward",
            "reload", "wait", "screenshot", "evaluate", "tabs", "switch_tab", "close_tab"}

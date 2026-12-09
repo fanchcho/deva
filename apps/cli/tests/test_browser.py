@@ -7,9 +7,9 @@ import threading
 import unittest
 
 import test_desktop
-from deva_cli.browser import Browser
-from deva_cli.session import Session
-from deva_cli.tools import Tools
+from deva_cli.capabilities.browser import Browser
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
 
 
 class BrowserConfigTests(unittest.TestCase):

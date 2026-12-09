@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import re
 from uuid import uuid4
-from .storage import atomic_json, file_lock, read_bytes
+from deva_cli.infrastructure.persistence.storage import atomic_json, file_lock, read_bytes
 
 
 class Session:

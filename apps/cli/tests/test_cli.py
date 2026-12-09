@@ -9,11 +9,11 @@ import unittest
 from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from deva_cli.agent import run_turn
-from deva_cli.cli import main
-from deva_cli.provider import Provider
-from deva_cli.session import Session
-from deva_cli.tools import Tools
+from deva_cli.core.agent import run_turn
+from deva_cli.interfaces.cli import main
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
 
 
 ROOT = Path(__file__).resolve().parents[3]

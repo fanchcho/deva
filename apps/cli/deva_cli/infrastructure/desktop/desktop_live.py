@@ -4,9 +4,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, ProxyHandler
 from uuid import uuid4
 
-from .desktop import Desktop, convert_messages
-from .desktop_sync import desktop_messages, messages_digest
-from .collaboration_store import portable_members, merge_member_locations
+from deva_cli.infrastructure.desktop.desktop import Desktop, convert_messages
+from deva_cli.infrastructure.desktop.desktop_sync import desktop_messages, messages_digest
+from deva_cli.infrastructure.desktop.collaboration_store import portable_members, merge_member_locations
 
 
 class LiveDesktop(Desktop):

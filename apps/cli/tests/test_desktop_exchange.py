@@ -9,12 +9,12 @@ from urllib.request import Request, urlopen
 
 import test_desktop
 from test_data_lock import ROOT, NODE
-from deva_cli.desktop import import_chat
-from deva_cli.desktop_exchange import exchange_session
-from deva_cli.desktop_live import LiveDesktop
-from deva_cli.extensions import Extensions
-from deva_cli.memory_write import mutate_memory
-from deva_cli.session import Session
+from deva_cli.infrastructure.desktop.desktop import import_chat
+from deva_cli.infrastructure.desktop.desktop_exchange import exchange_session
+from deva_cli.infrastructure.desktop.desktop_live import LiveDesktop
+from deva_cli.infrastructure.desktop.extensions import Extensions
+from deva_cli.capabilities.memory_write import mutate_memory
+from deva_cli.infrastructure.persistence.session import Session
 
 
 class ExchangeTests(unittest.TestCase):
@@ -51,7 +51,7 @@ class ExchangeTests(unittest.TestCase):
 
     def test_export_recovers_index_failure_without_duplicate(self):
         session = self.session()
-        with patch("deva_cli.desktop_exchange.update_index", side_effect=OSError("index failure")):
+        with patch("deva_cli.infrastructure.desktop.desktop_exchange.update_index", side_effect=OSError("index failure")):
             with self.assertRaises(OSError):
                 exchange_session(self.desktop, session, True)
         restored = Session(self.root, session.id)
@@ -161,9 +161,9 @@ process.stdin.on('data', b=>{
         self.assertEqual(json.loads(index.read_text())[0]["id"], session.id)
 
     def test_member_graph_roundtrip_keeps_parent_and_independent_history(self):
-        from deva_cli.members import Members
-        from deva_cli.subagents import Subagents
-        from deva_cli.tools import Tools
+        from deva_cli.application.members import Members
+        from deva_cli.application.subagents import Subagents
+        from deva_cli.capabilities.tools import Tools
         class Model:
             def complete(self, *_):
                 return {"role": "assistant", "content": "member evidence"}
@@ -202,8 +202,8 @@ process.stdin.on('data', b=>{
                 children.close()
 
     def test_cli_live_turn_automatically_publishes_and_resumes_desktop_continuation(self):
-        from deva_cli.cli import main
-        from deva_cli.provider import Provider
+        from deva_cli.interfaces.cli import main
+        from deva_cli.infrastructure.models.provider import Provider
         process, desktop = self.bridge()
         prompts = []
         def complete(_, messages, specs):
@@ -220,8 +220,8 @@ process.stdin.on('data', b=>{
         self.assertEqual(shared["model"], "p:model:variant")
 
     def test_desktop_subagent_format_roundtrip_and_cli_continuation(self):
-        from deva_cli.subagents import Subagents
-        from deva_cli.tools import Tools
+        from deva_cli.application.subagents import Subagents
+        from deva_cli.capabilities.tools import Tools
         class Model:
             def complete(self, messages, specs):
                 return {"role": "assistant", "content": "evidence " + str(len(messages))}
@@ -262,9 +262,9 @@ process.stdin.on('data', b=>{
                 children.close()
 
     def test_live_interactive_recovers_after_parent_step_limit_with_background_child(self):
-        from deva_cli.cli import main
-        from deva_cli.provider import Provider
-        from deva_cli.protocols import tool_call
+        from deva_cli.interfaces.cli import main
+        from deva_cli.infrastructure.models.provider import Provider
+        from deva_cli.infrastructure.models.protocols import tool_call
         _, desktop = self.bridge()
         def complete(_, messages, specs):
             if "You are a subagent" in messages[0]["content"]:

@@ -4,12 +4,12 @@ import threading
 import unittest
 
 import test_desktop
-from deva_cli.agent import run_turn
-from deva_cli.members import Members
-from deva_cli.protocols import tool_call
-from deva_cli.session import Session
-from deva_cli.subagents import Subagents
-from deva_cli.tools import Tools
+from deva_cli.core.agent import run_turn
+from deva_cli.application.members import Members
+from deva_cli.infrastructure.models.protocols import tool_call
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.application.subagents import Subagents
+from deva_cli.capabilities.tools import Tools
 
 
 class JobsTests(unittest.TestCase):

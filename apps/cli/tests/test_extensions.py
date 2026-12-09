@@ -5,10 +5,10 @@ import sys
 import unittest
 
 import test_desktop
-from deva_cli.agent import run_turn
-from deva_cli.extensions import Extensions, frontmatter
-from deva_cli.session import Session
-from deva_cli.tools import Tools
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.desktop.extensions import Extensions, frontmatter
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
 
 
 class ExtensionTests(unittest.TestCase):

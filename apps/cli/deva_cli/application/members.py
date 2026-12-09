@@ -6,9 +6,9 @@ from pathlib import Path
 from queue import Queue, Empty
 import time
 
-from .desktop import import_chat
-from .session import Session
-from .subagents import EXCLUDED, spec
+from deva_cli.infrastructure.desktop.desktop import import_chat
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.application.subagents import EXCLUDED, spec
 
 SPECS = [
     spec("create_member", "Create a persistent project member with its own folder and context. At most ten active members.",
@@ -198,7 +198,7 @@ class Members:
         prompt = f"You are project member {member['name']}. Responsibility: {member['duty']}. Work in {root}. "
         prompt += "Follow workspace AGENTS.md, keep independent context and report conclusions with evidence."
         if self.desktop:
-            from .personas import bind_persona
+            from deva_cli.infrastructure.desktop.personas import bind_persona
             try:
                 persona = bind_persona(child, self.desktop, member.get("personaId", "general"))
                 prompt += "\n" + persona["prompt"]
@@ -227,7 +227,7 @@ class Members:
         child.subagent["tools"] = sorted(names)
         offline = bool(self.subagents.tools.extensions and self.subagents.tools.extensions.allow_memory_write)
         if self.desktop and child.desktop_origin and (offline or getattr(self.desktop, "live", False)):
-            from .desktop_exchange import exchange_session
+            from deva_cli.infrastructure.desktop.desktop_exchange import exchange_session
             exchange_session(self.desktop, child, offline)
         child.subagent.pop("report_reason", None)
         child.subagent["reports"] = []

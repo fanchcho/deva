@@ -8,11 +8,11 @@ import unittest
 
 import test_desktop
 import test_cli
-from deva_cli.attachments import attach_prompt, binary_part
-from deva_cli.desktop import import_chat
-from deva_cli.desktop_sync import desktop_messages, sync_session
-from deva_cli.protocols import request_body
-from deva_cli.session import Session
+from deva_cli.core.attachments import attach_prompt, binary_part
+from deva_cli.infrastructure.desktop.desktop import import_chat
+from deva_cli.infrastructure.desktop.desktop_sync import desktop_messages, sync_session
+from deva_cli.infrastructure.models.protocols import request_body
+from deva_cli.infrastructure.persistence.session import Session
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6kKkAAAAASUVORK5CYII=")
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF"

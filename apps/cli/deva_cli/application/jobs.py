@@ -6,9 +6,9 @@ from queue import Queue, Empty
 from threading import Event
 import time
 
-from .agent import run_turn
-from .session import Session
-from .tools import Tools
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
 
 
 class ApprovalRequest:
@@ -26,10 +26,10 @@ class JobTools(Tools):
         self.member_tools = None
         self.browser_enabled = bool(original.browser)
         if original.extensions:
-            from .extensions import Extensions
+            from deva_cli.infrastructure.desktop.extensions import Extensions
             persona = original.extensions.persona
             if session.subagent.get("agent") == "member":
-                from .personas import load_persona
+                from deva_cli.infrastructure.desktop.personas import load_persona
                 persona = load_persona(original.extensions.desktop, session.persona["id"]) if session.persona else None
             self.extensions = Extensions(original.extensions.desktop, session.workspace, persona)
 
@@ -118,7 +118,7 @@ class Jobs:
         child.save()
         try:
             if tools.browser_enabled and "browser" in tools.allowed:
-                from .browser import Browser
+                from deva_cli.capabilities.browser import Browser
                 tools.browser = Browser(child, tools.approve)
             run_turn(child, provider, tools, prompt, output.append, self.max_steps, child.subagent.get("system"))
             status, result = "done", output[-1] if output else "No textual conclusion."

@@ -4,8 +4,8 @@ import os
 import signal
 import subprocess
 import time
-from .search import search
-from .memory_write import mutate_memory
+from deva_cli.capabilities.search import search
+from deva_cli.capabilities.memory_write import mutate_memory
 
 
 DEFINITIONS = {
@@ -52,8 +52,8 @@ class Tools:
         self.ask_user = None
 
     def specs(self):
-        from .browser import SPEC as BROWSER_SPEC
-        from .interaction import SPEC as ASK_SPEC
+        from deva_cli.capabilities.browser import SPEC as BROWSER_SPEC
+        from deva_cli.capabilities.interaction import SPEC as ASK_SPEC
         return SPECS + ([ASK_SPEC] if self.ask_user else []) + (self.members.specs if self.members else []) + ([BROWSER_SPEC] if self.browser else []) + (self.subagents.specs if self.subagents else []) + (self.mcp.specs if self.mcp else []) + [{"type": "function", "function": {"name": name, "description": desc,
                         "parameters": {"type": "object", "properties": properties,
                                        "required": required, "additionalProperties": False}}}
@@ -78,7 +78,7 @@ class Tools:
     def execute(self, name, arguments, call_id=None):
         try:
             if name == "ask_user" and self.ask_user:
-                from .interaction import ask
+                from deva_cli.capabilities.interaction import ask
                 return ask(self.ask_user, arguments)
             if self.browser and name == "browser":
                 return self.browser.execute(arguments)
@@ -101,7 +101,7 @@ class Tools:
             if name in ("write_file", "edit_file", "run_command") and not self.approve(name, args):
                 return "Denied by user; do not retry without new authorization."
             if name in ("write_file", "edit_file"):
-                from .storage import file_lock
+                from deva_cli.infrastructure.persistence.storage import file_lock
                 with file_lock(self.path(args["path"])):
                     result = self.dispatch(name, args, call_id)
             else:
@@ -128,7 +128,7 @@ class Tools:
                 raise ValueError("old_text must match exactly once")
             content = content.replace(old, args["new_text"], 1)
         if self.session:
-            from .checkpoints import write_file
+            from deva_cli.infrastructure.persistence.checkpoints import write_file
             write_file(self.session, path, content, self.checkpoint_owner or call_id)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)

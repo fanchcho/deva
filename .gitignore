@@ -15,6 +15,9 @@ pnpm-debug.log*
 
 # Crash dumps
 core
+# Python CLI domain package is source, not a crash dump.
+!/apps/cli/deva_cli/core/
+!/apps/cli/deva_cli/core/**
 core.*
 
 # 生成的工程梳理快照：体积大、随代码很快过期，不入库。

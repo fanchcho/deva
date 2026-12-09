@@ -1,10 +1,10 @@
 """Refresh desktop-selected settings at turn boundaries, then share completed history."""
 import os
 
-from .desktop_exchange import exchange_session
-from .mcp_client import McpClient, configured_servers
-from .personas import bind_persona, selected_desktop_model
-from .provider import Provider
+from deva_cli.infrastructure.desktop.desktop_exchange import exchange_session
+from deva_cli.infrastructure.mcp_client import McpClient, configured_servers
+from deva_cli.infrastructure.desktop.personas import bind_persona, selected_desktop_model
+from deva_cli.infrastructure.models.provider import Provider
 
 
 def refresh_runtime(args, desktop, session, provider, tools):

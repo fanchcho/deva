@@ -1,6 +1,6 @@
 """Wire formats for the desktop's three provider adapters."""
 import json
-from .attachments import wire_content
+from deva_cli.core.attachments import wire_content
 
 
 def tool_call(ident, name, arguments):

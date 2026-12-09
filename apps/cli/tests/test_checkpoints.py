@@ -4,10 +4,10 @@ import unittest
 from unittest.mock import patch
 
 import test_desktop
-from deva_cli.checkpoints import rollback_files, write_file
-from deva_cli.cli import main
-from deva_cli.session import Session
-from deva_cli.tools import Tools
+from deva_cli.infrastructure.persistence.checkpoints import rollback_files, write_file
+from deva_cli.interfaces.cli import main
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import Tools
 
 
 class CheckpointTests(unittest.TestCase):
@@ -52,16 +52,16 @@ class CheckpointTests(unittest.TestCase):
         session = self.session()
         path = self.root / "a"
         path.write_text("before")
-        from deva_cli.storage import atomic_bytes
+        from deva_cli.infrastructure.persistence.storage import atomic_bytes
         def written_then_failed(*args):
             atomic_bytes(*args)
             raise OSError("crash after file replacement")
-        with session.turn_lock(), patch("deva_cli.checkpoints.atomic_bytes", side_effect=written_then_failed):
+        with session.turn_lock(), patch("deva_cli.infrastructure.persistence.checkpoints.atomic_bytes", side_effect=written_then_failed):
             with self.assertRaises(OSError):
                 write_file(session, path, "after", "a")
         session = Session(self.root, session.id)
         self.assertEqual(session.checkpoints[0]["status"], "pending")
-        with patch("deva_cli.checkpoints.atomic_bytes", side_effect=written_then_failed):
+        with patch("deva_cli.infrastructure.persistence.checkpoints.atomic_bytes", side_effect=written_then_failed):
             with self.assertRaises(OSError):
                 rollback_files(session, "a", lambda *_: True)
         restored = Session(self.root, session.id)

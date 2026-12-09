@@ -6,8 +6,8 @@ import secrets
 import sys
 import time
 
-from .storage import atomic_json, file_lock, read_bytes
-from .data_lock import data_home_lock
+from deva_cli.infrastructure.persistence.storage import atomic_json, file_lock, read_bytes
+from deva_cli.infrastructure.persistence.data_lock import data_home_lock
 
 TYPES = {"user": "用户", "feedback": "做事方式", "project": "进展", "reference": "资料"}
 

@@ -1,7 +1,7 @@
 """Desktop member references and independent member histories share their original IDs."""
 from pathlib import Path
 
-from .session import Session
+from deva_cli.infrastructure.persistence.session import Session
 
 
 def portable_members(members):
@@ -9,7 +9,7 @@ def portable_members(members):
 
 
 def share_members(desktop, parent, offline):
-    from .desktop_exchange import exchange_session
+    from deva_cli.infrastructure.desktop.desktop_exchange import exchange_session
     for member in parent.members:
         ident = member.get("cliSessionId")
         if not ident:

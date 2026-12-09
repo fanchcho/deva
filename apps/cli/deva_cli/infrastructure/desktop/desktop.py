@@ -27,7 +27,7 @@ def headers(raw):
 class Desktop:
     def __init__(self, home):
         self.home = Path(home).resolve(strict=True)
-        from .credentials import Credentials
+        from deva_cli.infrastructure.desktop.credentials import Credentials
         self.credentials = Credentials(self)
 
     def read(self, relative):
@@ -71,7 +71,7 @@ class Desktop:
         return data
 
     def snapshot(self, ident):
-        from .desktop_sync import digest
+        from deva_cli.infrastructure.desktop.desktop_sync import digest
         data = self.chat(ident)
         raw = (self.home / "data/chats" / (ident + ".json")).read_bytes()
         if json.loads(raw) != data:
@@ -129,7 +129,7 @@ def convert_messages(messages, desktop=None):
             if kind == "text":
                 texts.append(part["text"])
             elif kind in ("image", "document") and role == "user" and desktop:
-                from .attachments import binary_part
+                from deva_cli.core.attachments import binary_part
                 media.append(binary_part(part, desktop))
             elif kind == "tool_use" and role == "assistant":
                 call = {"type": "function", "id": part["id"], "function": {
@@ -164,7 +164,7 @@ def restore_native(source, converted):
 
 
 def import_chat(desktop, ident, session, member=False):
-    from .desktop_sync import messages_digest
+    from deva_cli.infrastructure.desktop.desktop_sync import messages_digest
     data, revision = desktop.snapshot(ident)
     if data.get("focusRoot") and Path(data["focusRoot"]).resolve() != session.workspace:
         raise ValueError("desktop session workspace differs; pass its focusRoot as --workspace")
@@ -172,7 +172,7 @@ def import_chat(desktop, ident, session, member=False):
         raise ValueError("import the parent conversation to continue a desktop member")
     session.members = deepcopy(data.get("members", []))
     if data.get("personaId"):
-        from .personas import bind_persona
+        from deva_cli.infrastructure.desktop.personas import bind_persona
         bind_persona(session, desktop, data["personaId"])
     # Desktop saves the active model prefix in messages even when older display history is split.
     session.messages = convert_messages(data["messages"], desktop)

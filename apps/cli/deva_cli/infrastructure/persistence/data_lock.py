@@ -8,7 +8,7 @@ import socket
 from threading import RLock
 from uuid import uuid4
 
-from .storage import atomic_json
+from deva_cli.infrastructure.persistence.storage import atomic_json
 
 _guard = RLock()
 _held = {}

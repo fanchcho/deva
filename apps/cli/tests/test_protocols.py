@@ -3,11 +3,11 @@ import unittest
 from unittest.mock import patch
 
 import test_cli
-from deva_cli.agent import run_turn
-from deva_cli.provider import Provider
-from deva_cli.protocols import request_body
-from deva_cli.session import Session
-from deva_cli.tools import SPECS
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.models.protocols import request_body
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.capabilities.tools import SPECS
 
 
 class ProtocolTests(unittest.TestCase):
@@ -85,7 +85,7 @@ class ProtocolTests(unittest.TestCase):
         for adapter, suffix, auth in [("openai", "/chat/completions", "Authorization"),
                                       ("anthropic", "/v1/messages", "X-api-key"),
                                       ("responses", "/responses", "Authorization")]:
-            with self.subTest(adapter=adapter), patch("deva_cli.provider.urlopen") as opening:
+            with self.subTest(adapter=adapter), patch("deva_cli.infrastructure.models.provider.urlopen") as opening:
                 opening.return_value.__enter__.return_value.read.return_value = b'{}'
                 with self.assertRaises(RuntimeError):
                     Provider("http://localhost/root", "test", "test-key", adapter=adapter).complete([], SPECS)

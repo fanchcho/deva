@@ -1,7 +1,7 @@
 """Desktop persona reading and immutable per-session identity binding."""
 import re
 
-from .extensions import frontmatter, scalar
+from deva_cli.infrastructure.desktop.extensions import frontmatter, scalar
 
 
 def load_persona(desktop, ident):

@@ -6,13 +6,14 @@ from unittest.mock import patch
 
 import test_cli
 from test_cli import call
-from deva_cli.agent import run_turn
-from deva_cli.cli import main
-from deva_cli.interaction import ask, questions, terminal_ask
-from deva_cli.members import Members
-from deva_cli.provider import Provider
-from deva_cli.session import Session
-from deva_cli.subagents import Subagents
+from deva_cli.core.agent import run_turn
+from deva_cli.interfaces.cli import main
+from deva_cli.capabilities.interaction import ask, questions
+from deva_cli.interfaces.terminal import terminal_ask
+from deva_cli.application.members import Members
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.application.subagents import Subagents
 
 
 class InteractionTests(unittest.TestCase):
@@ -91,7 +92,7 @@ class InteractionTests(unittest.TestCase):
         self.assertNotIn('ask_user', child.subagent['tools'])
 
     def test_cancelled_queued_question_does_not_prompt(self):
-        from deva_cli.jobs import ApprovalRequest, Jobs
+        from deva_cli.application.jobs import ApprovalRequest, Jobs
         tools = self.tools
         tools.ask_user = lambda *args, **kwargs: self.fail('cancelled question was shown')
         manager = Jobs(Session(self.workspace), object(), tools, 1)

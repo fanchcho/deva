@@ -6,12 +6,12 @@ import sys
 import unittest
 
 import test_desktop
-from deva_cli.agent import run_turn
-from deva_cli.extensions import Extensions
-from deva_cli.memory_write import mutate_memory
-from deva_cli.session import Session
-from deva_cli.storage import file_lock
-from deva_cli.tools import Tools
+from deva_cli.core.agent import run_turn
+from deva_cli.infrastructure.desktop.extensions import Extensions
+from deva_cli.capabilities.memory_write import mutate_memory
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.infrastructure.persistence.storage import file_lock
+from deva_cli.capabilities.tools import Tools
 
 
 class StorageTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class StorageTests(unittest.TestCase):
     def test_process_lock_and_release_after_exit(self):
         session = Session(self.root)
         session.save()
-        script = "from pathlib import Path\nfrom deva_cli.storage import file_lock\nimport sys\nwith file_lock(Path(sys.argv[1])): print('acquired')"
+        script = "from pathlib import Path\nfrom deva_cli.infrastructure.persistence.storage import file_lock\nimport sys\nwith file_lock(Path(sys.argv[1])): print('acquired')"
         env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]), PYTHONDONTWRITEBYTECODE="1")
         def child():
             return subprocess.run([sys.executable, "-c", script, str(session.path)], capture_output=True, text=True, env=env, timeout=5)

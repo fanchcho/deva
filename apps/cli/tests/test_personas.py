@@ -3,12 +3,12 @@ import unittest
 from unittest.mock import patch
 
 import test_desktop
-from deva_cli.cli import main
-from deva_cli.desktop import Desktop, import_chat
-from deva_cli.extensions import Extensions
-from deva_cli.personas import bind_persona, list_personas, load_persona, selected_desktop_model
-from deva_cli.provider import Provider
-from deva_cli.session import Session
+from deva_cli.interfaces.cli import main
+from deva_cli.infrastructure.desktop.desktop import Desktop, import_chat
+from deva_cli.infrastructure.desktop.extensions import Extensions
+from deva_cli.infrastructure.desktop.personas import bind_persona, list_personas, load_persona, selected_desktop_model
+from deva_cli.infrastructure.models.provider import Provider
+from deva_cli.infrastructure.persistence.session import Session
 
 
 class PersonaTests(unittest.TestCase):

@@ -15,7 +15,7 @@ mcp = ["mcp==1.26.0"]
 browser = ["playwright==1.65.3"]
 
 [project.scripts]
-deva = "deva_cli.cli:main"
+deva = "deva_cli.interfaces.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["deva_cli*"]

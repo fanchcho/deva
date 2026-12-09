@@ -316,3 +316,10 @@ Studio MCP 连接器的已登录授权与 Python 直连 Model API Key 是两条�
 摘要不删除会话原文，失败不替换已有摘要。命令行 `--context-budget` 或交互预算优先；
 未覆盖时读取桌面模型 `contextWindow`，下一轮刷新桌面配置后生效。
 分项为估算，不是服务商实际 token 计费数据；窗口缩放和手机页面呈现仍属桌面/宿主界面。
+
+### 开发目录
+
+源码按 `interfaces`（入口）、`application`（编排）、`core`（核心规则）、
+`capabilities`（工具能力）和 `infrastructure`（模型、持久化、桌面、MCP）组织。
+新增功能的落位规则、依赖方向和验证步骤见 [框架解析](ARCHITECTURE.md#2-模块与依赖方向)。
+命令入口仍为 `deva` / `python -m deva_cli`；内部模块导入使用新的完整路径。

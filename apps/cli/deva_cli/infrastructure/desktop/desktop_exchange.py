@@ -2,12 +2,12 @@
 import json
 import time
 
-from .data_lock import desktop_writer
-from .desktop import convert_messages, import_chat
-from .desktop_sync import digest, messages_digest, desktop_messages, sync_session, update_index
-from .session import Session
-from .storage import atomic_json, file_lock, read_bytes
-from .collaboration_store import portable_members, share_members, merge_member_locations
+from deva_cli.infrastructure.persistence.data_lock import desktop_writer
+from deva_cli.infrastructure.desktop.desktop import convert_messages, import_chat
+from deva_cli.infrastructure.desktop.desktop_sync import digest, messages_digest, desktop_messages, sync_session, update_index
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.infrastructure.persistence.storage import atomic_json, file_lock, read_bytes
+from deva_cli.infrastructure.desktop.collaboration_store import portable_members, share_members, merge_member_locations
 
 
 @desktop_writer
@@ -101,7 +101,7 @@ def export_session(desktop, session, offline=False):
 def exchange_session(desktop, session, offline=False):
     share_members(desktop, session, offline)
     if getattr(desktop, "live", False):
-        from .desktop_live import live_exchange
+        from deva_cli.infrastructure.desktop.desktop_live import live_exchange
         result = live_exchange(desktop, session)
     elif not offline:
         raise ValueError("exchange requires --desktop-write-offline")
@@ -112,6 +112,6 @@ def exchange_session(desktop, session, offline=False):
             sync_session(desktop, session, offline)
         refreshed = refresh_session(desktop, session)
         result = {**refreshed, **sync_session(desktop, session, offline)}
-    from .subagent_exchange import share_subagents
+    from deva_cli.infrastructure.desktop.subagent_exchange import share_subagents
     share_subagents(desktop, session, offline)
     return result

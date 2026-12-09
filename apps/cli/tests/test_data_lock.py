@@ -6,12 +6,12 @@ import sys
 import unittest
 
 import test_desktop
-from deva_cli.data_lock import data_home_lock
-from deva_cli.desktop_sync import sync_session
-from deva_cli.extensions import Extensions
-from deva_cli.memory_write import mutate_memory
-from deva_cli.session import Session
-from deva_cli.tasks import run_due
+from deva_cli.infrastructure.persistence.data_lock import data_home_lock
+from deva_cli.infrastructure.desktop.desktop_sync import sync_session
+from deva_cli.infrastructure.desktop.extensions import Extensions
+from deva_cli.capabilities.memory_write import mutate_memory
+from deva_cli.infrastructure.persistence.session import Session
+from deva_cli.application.tasks import run_due
 
 ROOT = Path(__file__).resolve().parents[3]
 NODE = ["node", "--experimental-strip-types", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
@@ -63,7 +63,7 @@ class DataLockTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("busy", result.stderr)
             self.assertNotIn("must not start", result.stdout)
-            code = "from deva_cli.data_lock import data_home_lock; import sys\nwith data_home_lock(sys.argv[1]): print('wrong')"
+            code = "from deva_cli.infrastructure.persistence.data_lock import data_home_lock; import sys\nwith data_home_lock(sys.argv[1]): print('wrong')"
             result = subprocess.run([sys.executable, "-c", code, str(self.home)], cwd=ROOT,
                 env=dict(os.environ, PYTHONPATH=str(ROOT / "apps/cli")), capture_output=True, text=True, timeout=10)
             self.assertNotEqual(result.returncode, 0)

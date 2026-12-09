@@ -1,3 +1,3 @@
-from .cli import main
+from deva_cli.interfaces.cli import main
 
 raise SystemExit(main())

@@ -1,6 +1,6 @@
 """Model -> tools -> results loop, independent of Electron and Node."""
 import subprocess
-from .context import prepare_context
+from deva_cli.core.context import prepare_context
 
 
 

@@ -9,8 +9,8 @@ import unittest
 from unittest.mock import patch
 
 import test_desktop
-from deva_cli.mcp_client import McpClient, configured_servers, qualified_name
-from deva_cli.tools import Tools
+from deva_cli.infrastructure.mcp_client import McpClient, configured_servers, qualified_name
+from deva_cli.capabilities.tools import Tools
 
 
 class ConfigTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class ConfigTests(unittest.TestCase):
         self.assertNotEqual(a, b)
 
     def test_incompatible_sdk_has_actionable_error(self):
-        with patch("deva_cli.mcp_client.version", return_value="2.0.0"):
+        with patch("deva_cli.infrastructure.mcp_client.version", return_value="2.0.0"):
             with self.assertRaisesRegex(RuntimeError, "isolated environment"):
                 McpClient([{"id": "demo"}], self.root, lambda *_: True).start()
 
