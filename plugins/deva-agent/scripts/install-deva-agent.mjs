@@ -4,11 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSy
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const repo = fileURLToPath(new URL('../', import.meta.url))
+const repo = fileURLToPath(new URL('../../../', import.meta.url))
 const plugin = 'plugins/deva-agent'
 const registryPath = '/api/studio/plugins'
 const defaults = { studio: process.env.STUDIO_URL, 'token-env': 'STUDIO_API_TOKEN' }
-const help = `用法：node scripts/install-deva-agent.mjs [--ref REF | --package 绝对解包目录]
+const help = `用法：node plugins/deva-agent/scripts/install-deva-agent.mjs [--ref REF | --package 绝对解包目录]
        [--studio URL] [--token-env VAR | --username USER --password-env VAR]
        [--dry-run | --check | --rollback]
 默认从仓库 plugins/deva-agent 目录直接安装，不依赖临时解包目录；--ref 显式选择 Git 提交构建。

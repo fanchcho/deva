@@ -94,7 +94,7 @@ Get-Item (Join-Path $source 'plugin.json'),(Join-Path $source 'package.json'),(J
 $source
 ```
 
-在 Studio「插件中心 → 安装插件」粘贴最后打印的 `C:\…\package`，确认信任、安装，再启用。**输入是目录绝对路径，不是浏览器上传 tgz。** 到 Agent 管理检查 Deva 和版本。也可从有安装器源码的目录，用 `node scripts/install-deva-agent.mjs --package "$source"`（配置 `STUDIO_URL` 和目标超管凭据），随后加 `--check`；此分支不启动 npm。
+在 Studio「插件中心 → 安装插件」粘贴最后打印的 `C:\…\package`，确认信任、安装，再启用。**输入是目录绝对路径，不是浏览器上传 tgz。** 到 Agent 管理检查 Deva 和版本。也可从有安装器源码的目录，用 `node plugins/deva-agent/scripts/install-deva-agent.mjs --package "$source"`（配置 `STUDIO_URL` 和目标超管凭据），随后加 `--check`；此分支不启动 npm。
 
 用 Web CLI 的 loopback 端口时，PowerShell API 方案如下（替换地址及超管名；Electron 或远程 Studio 用实际地址）。口令仅在子进程环境中短暂使用，不写盘，不在开启会话追踪时输入：
 
@@ -103,9 +103,9 @@ $env:STUDIO_URL = 'http://127.0.0.1:8648'
 $creds = Get-Credential -UserName 'admin' -Message '目标 Studio 超级管理员'
 try {
     $env:STUDIO_ADMIN_PASSWORD = $creds.GetNetworkCredential().Password
-    node scripts/install-deva-agent.mjs --username $creds.UserName --password-env STUDIO_ADMIN_PASSWORD --package "$source"
+    node plugins/deva-agent/scripts/install-deva-agent.mjs --username $creds.UserName --password-env STUDIO_ADMIN_PASSWORD --package "$source"
     if ($LASTEXITCODE -ne 0) { throw 'Plugin install failed' }
-    node scripts/install-deva-agent.mjs --username $creds.UserName --password-env STUDIO_ADMIN_PASSWORD --package "$source" --check
+    node plugins/deva-agent/scripts/install-deva-agent.mjs --username $creds.UserName --password-env STUDIO_ADMIN_PASSWORD --package "$source" --check
     if ($LASTEXITCODE -ne 0) { throw 'Plugin verification failed' }
 } finally {
     Remove-Item Env:STUDIO_ADMIN_PASSWORD -ErrorAction SilentlyContinue
@@ -113,7 +113,7 @@ try {
 }
 ```
 
-本仓库安装器的 `--ref` 直接 spawn `npm`，没有 `npm.cmd` 适配，且 prepack 测试可能依赖 Bash（`scripts/install-deva-agent.mjs:48–56,88–112`）；Windows 安装优先使用 --package 成品目录。Studio 宿主自身对远端 npm 安装使用 Windows shim，二者不是同一代码：[官方 installer.ts:43–67](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L43-L67)。
+本仓库安装器的 `--ref` 直接 spawn `npm`，没有 `npm.cmd` 适配，且 prepack 测试可能依赖 Bash（`plugins/deva-agent/scripts/install-deva-agent.mjs:48–56,88–112`）；Windows 安装优先使用 --package 成品目录。Studio 宿主自身对远端 npm 安装使用 Windows shim，二者不是同一代码：[官方 installer.ts:43–67](https://github.com/EKKOLearnAI/ekko-studio/blob/v0.8.30/packages/server/src/modules/studio/services/plugins/installer.ts#L43-L67)。
 
 ### 3. 设置、升级和卸载
 

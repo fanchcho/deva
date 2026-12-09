@@ -36,7 +36,7 @@ printf '%s\n' "$OUT/package"
 
 **UI 安装**：目标 Studio → 插件中心 → 安装插件 → 填解包的目录 → 信任 → 安装 → 启用。更新已有同 ID 插件时在详情里选升级，不用当作首装再安装。
 
-**用仓库脚本调官方 API**：在含 `scripts/install-deva-agent.mjs` 的仓库根执行，`OUT` 可以指向上述目录。地址是目标 Studio 的 HTTPS origin（仅 loopback 可为 HTTP），密码在终端输入，不进入日志：
+**用仓库脚本调官方 API**：在含 `plugins/deva-agent/scripts/install-deva-agent.mjs` 的仓库根执行，`OUT` 可以指向上述目录。地址是目标 Studio 的 HTTPS origin（仅 loopback 可为 HTTP），密码在终端输入，不进入日志：
 
 ```bash
 set +x
@@ -44,12 +44,12 @@ export STUDIO_URL=http://127.0.0.1:8648
 SOURCE="$OUT/package"
 read -rsp '目标 Studio 超管密码: ' STUDIO_ADMIN_PASSWORD; printf '\n'
 export STUDIO_ADMIN_PASSWORD
-node scripts/install-deva-agent.mjs --username admin --password-env STUDIO_ADMIN_PASSWORD --package "$SOURCE" &&
-node scripts/install-deva-agent.mjs --username admin --password-env STUDIO_ADMIN_PASSWORD --package "$SOURCE" --check
+node plugins/deva-agent/scripts/install-deva-agent.mjs --username admin --password-env STUDIO_ADMIN_PASSWORD --package "$SOURCE" &&
+node plugins/deva-agent/scripts/install-deva-agent.mjs --username admin --password-env STUDIO_ADMIN_PASSWORD --package "$SOURCE" --check
 unset STUDIO_ADMIN_PASSWORD
 ```
 
-已有目标 Studio 超管的 Bearer 时可用环境变量 `STUDIO_API_TOKEN`，省略 username/password 参数。脚本 `--package` 跳过 Git、npm、tar 构建，但 **仍通过 Studio HTTP API 安装，不会直接写 registry**（`scripts/install-deva-agent.mjs:77–90,120–160,169–213,226–247`）。
+已有目标 Studio 超管的 Bearer 时可用环境变量 `STUDIO_API_TOKEN`，省略 username/password 参数。脚本 `--package` 跳过 Git、npm、tar 构建，但 **仍通过 Studio HTTP API 安装，不会直接写 registry**（`plugins/deva-agent/scripts/install-deva-agent.mjs:77–90,120–160,169–213,226–247`）。
 
 管理 API 使用 `GET /api/studio/plugins` 取 registry revision；`POST /api/studio/plugins/install` JSON 传 `source`（绝对目录）、最新 `revision`、`trusted:true`、`expectedVersion`；覆盖已有插件带 `pluginId:"deva"`。新装默认 disabled，`PATCH /api/studio/plugins/deva` 传最新 revision 与 `enabled:true`，再 GET 验证 `version`、`active`、`enabled=true`。不可用普通 Agent 运行令牌替代超管。插件详情/管理 API 负责注册、启停与回滚，不要手工写 `state.json`。
 
@@ -80,16 +80,16 @@ Deva 0.8.57 保留本轮 `permissionMode`。单聊要逐次确认高风险操作
 
 ```bash
 git fetch origin tag "$NEXT" &&
-node scripts/install-deva-agent.mjs --ref "$NEXT" &&
-node scripts/install-deva-agent.mjs --ref "$NEXT" --check
+node plugins/deva-agent/scripts/install-deva-agent.mjs --ref "$NEXT" &&
+node plugins/deva-agent/scripts/install-deva-agent.mjs --ref "$NEXT" --check
 ```
 
 不联网或不想在宿主构建：传送新成品、解包、改用 `--package` 安装并检查。真正跨版本写入提高 revision，同版检查不提高；保留上一版可用时以旧 ref 回滚，示例：
 
 ```bash
 OLD='已保留的可信旧版本ref'
-node scripts/install-deva-agent.mjs --rollback --ref "$OLD" &&
-node scripts/install-deva-agent.mjs --check --ref "$OLD"
+node plugins/deva-agent/scripts/install-deva-agent.mjs --rollback --ref "$OLD" &&
+node plugins/deva-agent/scripts/install-deva-agent.mjs --check --ref "$OLD"
 ```
 
 也可在插件详情使用宿主「回滚」。API 是 `PATCH /api/studio/plugins/deva` 传 `action:"rollback"` 和最新 revision；没有保留副本时重新安装可信旧包。回滚的是安装版本，不是 Profile、凭据或用户数据；卸载前先备份，并从 UI/官方 PATCH 操作，不直接删注册表。

@@ -53,6 +53,26 @@ SDK 与宿主指南同步自官方 `v0.8.39`（`f37a6d94e2117654db02b982efdc086d
 
 上述页面行为由 DOM 桩测试、运行时由自动化测试验证；尚未完成真实 Studio Desktop/手机界面的视觉验收。其它尚未提供的能力见下文，不能仅凭版本号一致判断功能全量对齐。
 
+## 开发流程与官方 demo
+
+本分支以远程 `origin/main` 为基线，仅新增 `plugins/deva-agent/`。版本检查、lint、安装辅助脚本均在本目录，运行时不导入桌面源码或宿主内部代码。
+
+保留 Studio **v0.8.39 / SDK 1.0.0** 官方模板与指南：`sdk/template/server.mjs`、`client.mjs`、`contracts/plugin.json` 和 `plugin.harness.json`。服务端使用 `apply(ctx)` 注册、契约校验和生命周期清理；前端使用自包含 `mount(root, ctx)` 与 RPC；manifest 声明 API v1、权限和 12 种语言。`.mjs` 已是可执行入口，无需额外 build。模板可在 [Studio 官方 SDK](https://github.com/EKKOLearnAI/ekko-studio/tree/v0.8.39/packages/plugin-sdk/template) 对照。
+
+在插件目录执行：
+
+```bash
+npm install --ignore-scripts --no-audit --no-fund
+npm run harness:check
+npm run lint
+npm test
+npm run dev
+```
+
+`dev` 使用官方 `ekko-studio plugins dev .`，需目标环境已安装 Studio CLI；开发登记、重载、unlink 均由 Studio 管理。按需发行使用 `npm run package:artifact`，或 `npm pack --pack-destination <输出目录>`；安装只使用包含入口、契约、SDK 和资源的成品。独立解包目录的 harness 不依赖 Deva 仓库。
+
+嵌套的 `.github/workflows/check.yml` 是独立插件仓库示例，在当前仓库不会自动触发；根 CI 保持 main 原样。
+
 ## 它怎么跑
 
 ```

@@ -8,10 +8,14 @@
     "harness:check": "node scripts/plugin-harness.mjs check",
     "test": "node --test tests/*.test.mjs",
     "prepack": "npm run harness:check && npm test && npm run build --if-present && npm run harness:check",
-    "package:artifact": "node scripts/package-artifact.mjs"
+    "package:artifact": "node scripts/package-artifact.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
-    "@ekko-studio/plugin-sdk": "file:./sdk"
+    "@ekko-studio/plugin-sdk": "file:./sdk",
+    "eslint": "^9.39.4",
+    "@eslint/js": "^9.39.4",
+    "globals": "^17.14.0"
   },
   "description": "Deva project Agent for Ekko Studio with shared, editable desktop identities.",
   "engines": {
@@ -35,7 +39,8 @@
     "INSTALL-STUDIO-MODEL.md",
     "INSTALL-WINDOWS.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "eslint.config.mjs"
   ],
   "license": "MIT",
   "repository": {

@@ -376,8 +376,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('window:minimize', () => mainWindow?.minimize())
   ipcMain.handle('window:toggle-maximize', () => {
     if (!mainWindow) return
-    if (mainWindow.isMaximized()) mainWindow.unmaximize()
-    else mainWindow.maximize()
+    mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
   })
   ipcMain.handle('window:close', () => mainWindow?.close())
   ipcMain.handle('window:is-fullscreen', () => mainWindow?.isFullScreen() ?? false)
