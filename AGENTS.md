@@ -54,6 +54,6 @@ feat: 新增回复完成与等待输入的系统通知 / add system notification
 - `apps/desktop/out/`（electron-vite 的 main/preload/renderer）：构建输出，确认没有运行进程使用后可重新构建。不要与 agent 证据混放。Web 构建写 `apps/web/dist/`；现有 `apps/web/out/` 包含验收脚本，不可当构建目录删除。
 - 原子写入的文件后缀不属于临时目录约定，仍在目标文件同目录写入后 rename，以保持原子性。
 
-生产产物固定路径、按需生成：插件显式运行 `npm --prefix plugins/deva-agent run package:artifact`，覆盖 `out/artifacts/studio-plugin-deva.tgz` 及校验文件；桌面显式运行 package:win/mac/linux，先清空 apps/desktop/dist，每个格式/架构只保留本次产物，保留版本名与更新元数据。普通 build/test 不生成交付安装包。CI 安装包仅手动或发版 tag 触发；镜像部署链路保持独立。
+生产产物固定路径、按需生成：桌面显式运行 package:win/mac/linux，先清空 apps/desktop/dist，每个格式/架构只保留本次产物，保留版本名与更新元数据。普通 build/test 不生成交付安装包。CI 安装包仅手动或发版 tag 触发；镜像部署链路保持独立。
 
 根 out 保留仍被引用的 docs 运维说明、scripts 检查入口、artifacts 固定生产包及 agent-tmp 临时区；不创建总索引。明确保留的依赖包不拆改内部资源。

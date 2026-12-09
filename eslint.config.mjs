@@ -56,16 +56,13 @@ export default tseslint.config(
     }
   },
   {
-    // 浏览器侧：preload 层 shim、渲染层、移动端、Web 页面脚本、插件前端
+    // 浏览器侧：preload 层 shim、渲染层、移动端、Web 页面脚本
     files: [
       'apps/desktop/src/renderer/**/*.{js,jsx,ts,tsx}',
       'apps/desktop/src/mobile/**/*.{js,jsx,ts,tsx}',
       'apps/desktop/src/preload/**/*.{js,jsx,ts,tsx}',
       'apps/web/src/web/**/*.js',
-      'apps/web/src/electron-shim.js',
-      'plugins/deva-agent/client.mjs',
-      // 插件模板是交给第三方开发者改的前端入口（挂载到 Studio 页面里，直接用 DOM）
-      'plugins/deva-agent/sdk/template/client.mjs'
+      'apps/web/src/electron-shim.js'
     ],
     languageOptions: {
       globals: { ...globals.browser }

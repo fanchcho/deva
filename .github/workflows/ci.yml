@@ -59,12 +59,6 @@ jobs:
       # web 层构建：复用上一步产出的 renderer，把 preload 打成浏览器 shim、主进程服务打成 CJS bundle。
       - run: pnpm --filter @deva/web build
 
-      # 插件单测：plugins/deva-agent 不在 pnpm workspace 里（in-place node --test）。
-      # 全部用本地临时目录与假 host，不访问外网。
-      - name: deva-agent 插件单测
-        working-directory: plugins/deva-agent
-        run: node --test tests/*.test.mjs
-
   # 端到端回归：起一个真实 Web 实例（不需要 Chromium：浏览器能力是惰性启动的；
   # 终端用 @lydell/node-pty 的 linux-x64 预编译包，无 npm 编译步骤）。
   web-e2e:
