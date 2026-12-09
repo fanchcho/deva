@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { runAgentTurn } from '../lib/loop.mjs'
 import { createAgentDefinition } from '../lib/agent.mjs'
 import { saveModelSelection } from '../lib/model-selection.mjs'
+import { writeMemory } from '../lib/memory.mjs'
 import { isolatedDevaHome } from './support/deva-home.mjs'
 
 // 这些用例跑真实 Agent：身份文件要落在临时根，不能写进真实 ~/.deva。
@@ -123,6 +124,36 @@ test('tool loop stops at the step limit', async () => {
     })
     assert.equal(calls, 3)
     assert.equal(result.finishReason, 'tool_limit')
+  } finally { await cleanup() }
+})
+
+test('memory events show existing and new titles while executing the original arguments', async () => {
+  const { dir, cleanup } = await workspace()
+  try {
+    const { run, events } = fakeRun(dir)
+    run.config = { sharedDevaHome: dir, sharedDevaUserId: 1 }
+    const { entry } = await writeMemory({ type: 'user', title: '已有记忆标题', body: 'PRIVATE_BODY' },
+      { state: run.state, config: run.config, workspaceDir: dir })
+    const calls = [
+      { name: 'memory_read', args: { ids: [entry.id] } },
+      { name: 'memory_write', args: { type: 'user', title: '新增记忆标题', body: 'PRIVATE_BODY' } },
+      { name: 'memory_delete', args: { id: entry.id } },
+    ]
+    let step = 0
+    const executed = []
+    await runAgentTurn({ run, workspaceDir: dir, system: 'sys', facts: {},
+      input: { input: [{ type: 'text', text: 'test memory titles' }], history: [] },
+      model: async () => {
+        const call = calls[step++]
+        return call ? { toolCalls: [{ id: `c${step}`, name: call.name, arguments: JSON.stringify(call.args) }] } : { text: 'done' }
+      },
+      execute: async (name, args) => { executed.push({ name, args }); return 'ok' },
+    })
+    assert.deepEqual(executed, calls)
+    const statuses = events.filter(e => e.type === 'status' && e.phase === 'working')
+    assert.deepEqual(statuses.map(e => e.message), ['待读取记忆：已有记忆标题', '待写入记忆：新增记忆标题', '待删除记忆：已有记忆标题'])
+    assert.doesNotMatch(JSON.stringify(statuses), /PRIVATE_BODY/)
+    assert.deepEqual(events.filter(e => e.type === 'tool.started').map(e => e.input.titles), [['已有记忆标题'], ['新增记忆标题'], ['已有记忆标题']])
   } finally { await cleanup() }
 })
 
@@ -469,6 +500,9 @@ test('runtime applies configured context budget before the model call', async ()
         return { text: 'done', toolCalls: [] }
       } })
     assert.equal(JSON.stringify(messages.slice(0, -1)), original)
-    assert.match(events.find(e => e.type === 'status').message, /mcpTools/)
+    const statuses = events.filter(e => e.type === 'status')
+    assert.deepEqual(statuses.map(e => e.phase), ['compressing', 'thinking'])
+    assert.match(statuses[1].message, /MCP/)
+    assert.match(statuses[1].message, /10000 tokens/)
   } finally { await cleanup() }
 })

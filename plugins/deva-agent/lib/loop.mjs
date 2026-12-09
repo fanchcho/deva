@@ -1,4 +1,4 @@
-import { contextBreakdown, prepareContext } from './context.mjs'
+import { formatContextUsage, prepareContext } from './context.mjs'
 import { approveTool } from './approval.mjs'
 /**
  * Agent 的一轮运行：模型 ↔ 工具循环。
@@ -237,9 +237,9 @@ export async function runAgentTurn({
     // 第一步的索引已随用户消息发出；此后只在记忆被写/删后重读，避免每步重复读同一份索引。
     if (step > 0) await pushMemoryIndex()
     systemText = await composeSystem()
-    const modelMessages = await prepareContext({ model, run, system: systemText, tools, messages, state: contextState, onUsage: accountUsage })
-    const breakdown = contextBreakdown(systemText, tools, modelMessages, extraTools)
-    await emit({ type: 'status', phase: 'thinking', message: `Context (estimated): ${JSON.stringify(breakdown)}` })
+    const modelMessages = await prepareContext({ model, run, system: systemText, tools, messages, state: contextState, onUsage: accountUsage,
+      onCompact: () => emit({ type: 'status', phase: 'compressing', message: '正在压缩本轮模型上下文，保留原始历史与工具记录' }) })
+    await emit({ type: 'status', phase: 'thinking', message: formatContextUsage(systemText, tools, modelMessages, extraTools, run.model?.contextWindow) })
     let streamed = ''
     // 本步开始前的完整回复：复读重试/截断都从它接着算，别把上一步的文字算进来。
     const replyBeforeStep = reply
@@ -337,18 +337,23 @@ export async function runAgentTurn({
     const canRunParallel = parsedCalls.length > 1 && parsedCalls.every(({ call, parsed }) => parsed.ok && !call.broken && PARALLEL_SAFE.has(call.name))
     for (const { call } of parsedCalls) {
       const displayInput = safeArgs(call.arguments)
+      let memoryTitles = []
       if (memoryCtx && ['memory_read', 'memory_write', 'memory_delete'].includes(call.name)) {
         const ids = Array.isArray(displayInput.ids) ? displayInput.ids : displayInput.id ? [displayInput.id] : []
-        const titles = []
+        const titles = call.name === 'memory_write' && typeof displayInput.title === 'string' ? [displayInput.title] : []
         for (const id of ids) {
           if (typeof id !== 'string') continue
           const entries = await listMemories(scopeOfId(id), memoryCtx).catch(() => [])
           const entry = entries.find(item => item.id === id)
-          if (entry) titles.push(entry.title)
+          if (entry && !titles.includes(entry.title)) titles.push(entry.title)
         }
-        if (titles.length) displayInput.titles = titles
+        if (titles.length) displayInput.titles = memoryTitles = titles
       }
       await emit({ type: 'tool.started', callId: call.id, name: call.name, input: displayInput })
+      if (memoryTitles.length) {
+        const action = { memory_read: '读取', memory_write: '写入', memory_delete: '删除' }[call.name]
+        await emit({ type: 'status', phase: 'working', message: `待${action}记忆：${memoryTitles.join('、')}` })
+      }
     }
 
     /** 跑一次工具；返回要回灌给模型的内容，并就地发出 completed/failed。 */

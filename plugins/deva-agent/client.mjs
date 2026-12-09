@@ -1558,7 +1558,7 @@ export function modelRpcDiagnostics(ctx, output, getKey = () => '', timeoutMs = 
   const safeUrl = value => {
     try { const url = new URL(value); url.search = ''; url.hash = ''; url.username = ''; url.password = ''; return url.href } catch { return 'unavailable' }
   }
-  const state = { version: '0.8.52', method: '', phase: 'mounted', http: 'unknown', code: '', path: 'unknown', providers: null, models: null }
+  const state = { version: ctx.plugin?.version || 'unknown', method: '', phase: 'mounted', http: 'unknown', code: '', path: 'unknown', providers: null, models: null }
   observeSafely(() => { if (typeof window !== 'undefined') {
     state.url = safeUrl(window.location.href)
     state.origin = window.origin
@@ -1676,11 +1676,22 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
   const contextSlider = field(copy('上下文大小分档', 'Context window preset'), 'range')
   contextSlider.min = '0'; contextSlider.max = String(contextSteps.length - 1); contextSlider.step = '1'
   contextSlider.ariaLabel = copy('上下文大小分档', 'Context window preset')
+  const contextValue = el('output', 'deva-value-preview')
+  const syncContext = () => {
+    const value = Number(limits.contextWindow.value)
+    const valid = Number.isSafeInteger(value) && value > 0
+    const index = contextSteps.findIndex(n => n >= (valid ? value : 128000))
+    contextSlider.value = String(index < 0 ? contextSteps.length - 1 : index)
+    contextValue.textContent = valid ? `${value} tokens` : copy('未设置', 'Not set')
+    contextSlider.ariaValueText = contextValue.textContent
+  }
+  limits.contextWindow.oninput = () => { syncContext(); dirty = true }
   contextSlider.oninput = () => {
     limits.contextWindow.value = String(contextSteps[Number(contextSlider.value)])
+    syncContext()
     dirty = true
   }
-  body.append(contextSlider, el('p', 'deva-value-preview', copy('窗口用于运行时上下文压缩；精确值可手动填写', 'The window controls runtime context compaction; exact values can be entered manually')))
+  contextSlider.parentElement.append(contextValue, el('span', 'deva-value-preview', copy('窗口用于 Global 模型的上下文压缩；精确值可手动填写。Scoped 会话使用 Studio 提供的窗口。', 'The window controls Global model compaction; exact values can be entered manually. Scoped sessions use the window supplied by Studio.')))
 
   let models = [], desktopLocal = [], dirty = false, busy = false, storedKey = false, storedBase = ''
   const refresh = () => {
@@ -1695,7 +1706,7 @@ function mountModelDiscovery(body, ctx, { address, key, name, choose, field, syn
   }
   const fillLimits = model => {
     for (const [id, input] of Object.entries(limits)) input.value = model?.[id] ?? ''
-    contextSlider.value = String(contextSteps.findIndex(n => n >= (model?.contextWindow || 128000)) < 0 ? contextSteps.length - 1 : contextSteps.findIndex(n => n >= (model?.contextWindow || 128000)))
+    syncContext()
   }
   const invalidate = () => {
     models = desktopLocal = []

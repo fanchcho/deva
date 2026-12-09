@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contextBreakdown, prepareContext, estimate } from '../lib/context.mjs'
+import { contextBreakdown, prepareContext, estimate, formatContextUsage } from '../lib/context.mjs'
 
 test('context compacts a long tool turn without modifying history or splitting calls', async () => {
   const messages = [{ role: 'user', text: 'original request' }]
@@ -11,9 +11,12 @@ test('context compacts a long tool turn without modifying history or splitting c
   const original = JSON.stringify(messages)
   const state = { through: 0, summary: '', requestIndex: 0, request: messages[0] }
   let count = 0
+  let compacting = false
   const view = await prepareContext({ run: { model: { contextWindow: 2500 } }, system: 'sys', tools: [], messages, state,
+    onCompact: async () => { compacting = true },
     model: async request => {
       count++
+      assert.equal(compacting, true)
       assert.deepEqual(request.tools, [])
       assert.ok(estimate({ system: request.system, messages: request.messages }) <= 2000)
       return { text: 'Verified progress and remaining work', toolCalls: [] }
@@ -23,6 +26,25 @@ test('context compacts a long tool turn without modifying history or splitting c
   assert.equal(view[1].text, 'original request')
   assert.equal(view.at(-1).text, 'finished')
   assert.ok(estimate({ system: 'sys', tools: [], messages: view }) <= 2000)
+})
+test('context status shows totals and named estimates without exposing prompt or tool content', () => {
+  const tool = { name: 'remote', description: 'PRIVATE_TOOL', inputSchema: {} }
+  const messages = [{ role: 'user', text: 'PRIVATE_MESSAGE' }]
+  const status = formatContextUsage('PRIVATE_SYSTEM', [tool], messages, [tool], 128000)
+  assert.match(status, /上下文估算 \d+ \/ 128000 tokens/)
+  for (const name of ['系统', '工具', 'MCP', '记忆清单', '子智能体', '消息']) assert.ok(status.includes(name))
+  assert.doesNotMatch(status, /PRIVATE_|\{|\}/)
+  assert.match(formatContextUsage('', [], [], [], undefined), /窗口未知/)
+})
+
+test('unknown or sufficient window does not summarize or emit a compression status', async () => {
+  const messages = [{ role: 'user', text: 'hello' }]
+  for (const contextWindow of [undefined, 128000]) {
+    const view = await prepareContext({ run: { model: { contextWindow } }, system: '', tools: [], messages, state: {},
+      model: async () => assert.fail('unexpected summary request'),
+      onCompact: async () => assert.fail('unexpected compression status') })
+    assert.equal(view, messages)
+  }
 })
 test('invalid summary leaves context and durable records intact', async () => {
   const messages = [{ role: 'user', text: 'x'.repeat(1800) }, { role: 'assistant', text: 'done' }]

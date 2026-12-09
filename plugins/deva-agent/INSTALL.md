@@ -63,6 +63,9 @@ unset STUDIO_ADMIN_PASSWORD
 
 ## 5. 更新、回滚与排错
 
+本次插件从独立编号 **0.8.60** 切换为跟随 Deva 的 **0.1.18**，SDK 仍为 1.0.0、Studio 兼容基线仍为 0.8.39。这是编号策略调整，不是回滚到旧源码，也不迁移插件数据。
+由于数字变小，不要依赖宿主的“发现更高版本”提示。按上面的本地成品安装方式显式替换同 ID 插件；仓库安装脚本以版本是否相等判断是否替换，并传入 `pluginId: "deva"` / `expectedVersion: "0.1.18"`。完成后用 `--check` 核实实际安装版本和启用状态，刷新页面。这里不承诺具体 Studio 版本的自动升级界面会接受此编号切换。
+
 Studio 0.8.39 使用 API v1、同源 `plugin-frame.html`、`studio.plugin.init` 和 `rpc` 桥。
 Deva 0.8.57 保留本轮 `permissionMode`。单聊要逐次确认高风险操作，请在宿主选择 `ask`。
 
@@ -99,4 +102,4 @@ node scripts/install-deva-agent.mjs --check --ref "$OLD"
 
 Deva 0.8.57 同步 Studio 0.8.36 官方 SDK，声明 Global 会话支持逐轮切换模型及推理强度；无需迁移插件存储。
 
-Deva 0.8.60 同步 Studio 0.8.39 官方 SDK 与宿主指南。新增的页面脚本与发送前钩子为宿主可选能力，本插件继续使用现有 Agent 和设置页接口，无需迁移插件存储。
+当前 Deva 0.1.18 保留原插件 0.8.60 引入的 Studio 0.8.39 官方 SDK 与宿主指南。页面脚本与发送前钩子为宿主可选能力，本插件继续使用现有 Agent 和设置页接口，无需迁移插件存储。

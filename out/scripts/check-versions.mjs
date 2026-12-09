@@ -8,7 +8,7 @@
  *     server.mjs:38 再把 manifest.version 注入 DEVA_VERSION，
  *     worker 里 app.getVersion()（src/backend/electron-shim.mjs:123）与
  *     updater-stub 的 currentVersion 都取自该环境变量。
- * 因此 apps/web/package.json 的 version 必须与之一致，否则「npm 包版本」
+ * 因此 apps/web/package.json 和插件清单的 version 必须与之一致，否则「npm 包版本」
  * 与「构建产物 / 运行时展示版本」长期分叉，排查问题时会误判部署版本。
  *
  * 用法：node out/scripts/check-versions.mjs
@@ -28,6 +28,11 @@ const pairs = [
   ['apps/desktop/package.json', desktop.version],
   ['apps/web/package.json', web.version]
 ]
+if (fs.existsSync(path.join(root, 'plugins/deva-agent/package.json'))) {
+  for (const file of ['plugins/deva-agent/package.json', 'plugins/deva-agent/plugin.json']) {
+    pairs.push([file, read(file).version])
+  }
+}
 const versions = new Set(pairs.map(([, v]) => v))
 
 if (versions.size === 1) {
@@ -35,7 +40,7 @@ if (versions.size === 1) {
   process.exit(0)
 }
 
-console.error('版本不一致：apps/desktop/package.json 是唯一事实源，web 包必须跟随。')
+console.error('版本不一致：apps/desktop/package.json 是唯一事实源，web 包与插件必须跟随。')
 for (const [file, version] of pairs) console.error(`  ${file}: ${version}`)
-console.error('修复：把 apps/web/package.json 的 version 改成与 desktop 相同。')
+console.error('修复：把上述文件的 version 改成与 desktop 相同。')
 process.exit(1)

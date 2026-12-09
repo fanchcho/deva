@@ -14,7 +14,7 @@ MCP 连接配置经合并适配器读取和保存，详见 [MCP-MERGED.md](MCP-M
 `views: [{id: identity, slot: agent-settings, icon: book, order: 0}, {id: mcp, slot: agent-settings, icon: mcp, order: 1}, {id: skills, slot: agent-settings, icon: book, order: 2}, {id: model, slot: agent-settings, icon: settings, order: 3}, {id: memory, slot: agent-settings, icon: book, order: 4}]`
 （同一个 client 入口按 `ctx.view` 分流，五个页面由宿主 Agent 设置侧栏自动排在一起），
 不注册 `navigation.main`；配置中的审批开关与普通单聊摘要默认关闭。宿主本轮选择 `ask` 时，高风险工具始终走审批。`i18n` 覆盖 `PLUGIN_LOCALES` 全部
-12 种语言的名称、描述和五个页面标题。插件版本与 `package.json` 的 `version` 必须一致（harness 校验）。
+12 种语言的名称、描述和五个页面标题。插件版本与 `package.json` 的 `version` 必须一致（harness 校验）。在 Deva 源码仓库中，两份插件清单还须与 `apps/desktop/package.json` 一致；独立安装包不依赖桌面源码。
 
 ## Agent 注册
 
@@ -501,10 +501,11 @@ run result/error. No signal handler waits for asynchronous writes or extends exi
 
 ## Deva 0.1.18 运行时对齐
 
-模型页提供窗口分档选择和精确输入，沿用已有 `contextWindow` 字段与保存通道。
+模型页提供窗口分档选择、精确输入和当前值，输入与滑块双向同步，保留非分档的精确值；清空表示未设置，保存仍沿用已有 `contextWindow` 字段与保存通道。
+Global 模型窗口来自桌面配置，scoped 模型窗口仍以 Studio 注入的 `run.model` 为准。
 运行循环在窗口的 80% 输入预算内构造模型视图，计算系统、工具（区分 MCP）、记忆清单、子智能体结果与消息占用，
-通过已有 `status.message` 发送估算分项。不把估算写成服务商 usage。
+通过已有 `status.message` 发送可读估算分项、总估算与窗口占比。不把估算写成服务商 usage，也不承诺原生上下文卡片。
 超过预算时用当前模型摘要完整工具交换，保留原始请求与最新交换；摘要失败停止本次请求，
-不删除历史和 checkpoint 原文，不改写 Studio 历史。未知窗口保持原行为。
-`tool.started.input.titles` 是记忆工具的可选展示信息，实际执行仍使用原始 id 参数。
-宿主控制手机页面与流式事件的呈现；插件继续发送完整工具事件，不隐藏审批或执行证据。
+不删除历史和 checkpoint 原文，不改写 Studio 历史。摘要前发送 `phase: compressing` 状态。未知窗口保持原行为；没有手动压缩入口。
+`tool.started.input.titles` 是记忆工具的可选展示信息，实际执行仍使用原始 id 参数。新建记忆使用输入标题，已有记忆从当前可访问层解析标题；`working` 状态显示待处理标题，不表示审批或操作已成功。
+宿主控制手机页面与流式事件的呈现；插件继续发送完整工具事件，不隐藏审批或执行证据。当前返回内容包含中间说明，尚未实现桌面手机端的最终回复独显规则。Electron 缩放和菜单由宿主窗口管理，插件不提供此能力。

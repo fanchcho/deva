@@ -20,6 +20,7 @@ class StubElement {
     if (this._html === '') this.children = []
   }
   get innerHTML() { return this._html }
+  get parentElement() { return this.parent }
   append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node) } }
   remove() { this.parent.children = this.parent.children.filter(node => node !== this) }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes) }
@@ -762,6 +763,13 @@ test('RPC timeout settles with visible code and unavailable HTTP status, without
   assert.ok(!output.value.includes('fixture-key'))
 })
 
+test('model diagnostics use the installed plugin version from Studio', async () => {
+  const { modelRpcDiagnostics } = await import('../client.mjs')
+  const output = {}
+  modelRpcDiagnostics({ plugin: { version: '0.1.18' } }, output)
+  assert.equal(JSON.parse(output.value).version, '0.1.18')
+})
+
 test('local candidates include other providers and disambiguate identical model ids', async () => {
   const rows = ['p', 'q'].map(id => ({ ref: `${id}:same`, providerName: id, modelName: 'same', baseUrl: `https://${id}.example/v1` }))
   const root = await mountPage(fakeContext('zh', async () => ({ baseUrl: rows[0].baseUrl, modelName: 'same', modelRef: rows[0].ref, hasApiKey: false, desktopModels: rows }), { view: 'model' }))
@@ -1182,7 +1190,7 @@ test('deduplication joins overlapping skill ids and paths without losing warning
 })
 
 
-test('context slider updates the exact model window input', async () => {
+test('context slider and manual window input stay in sync without rounding custom values', async () => {
   const root = await mountPage(fakeContext('en', async () => ({ baseUrl: '', modelName: '', hasApiKey: false }), { view: 'model' }))
   const slider = findAll(root, node => node.tag === 'input' && node.type === 'range')[0]
   assert.ok(slider)
@@ -1190,4 +1198,15 @@ test('context slider updates the exact model window input', async () => {
   slider.oninput()
   const window = findAll(root, node => node.tag === 'input' && node.ariaLabel === 'Context window (tokens)')[0]
   assert.equal(window.value, '256000')
+  assert.equal(slider.ariaValueText, '256000 tokens')
+  window.value = '1000000'; window.oninput()
+  assert.equal(slider.value, '6')
+  window.value = '300000'; window.oninput()
+  assert.equal(slider.value, '5')
+  assert.equal(window.value, '300000')
+  assert.equal(slider.ariaValueText, '300000 tokens')
+  assert.ok(findAll(root, node => node.tag === 'output' && node.textContent === '300000 tokens').length)
+  window.value = ''; window.oninput()
+  assert.equal(slider.ariaValueText, 'Not set')
+  assert.equal(window.value, '')
 })

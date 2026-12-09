@@ -12,7 +12,7 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
 | `general`（默认，旧别名 `deva`） | Deva | `apps/desktop/src/main/services/deva-personas.ts` | 改代码、跑检查、写文档 |
 | `xiaomajiang` | 小码酱 | `apps/desktop/src/main/services/xiaomajiang-personas.ts` | 安全研究、逆向、强度更高的执行 |
 
-- 插件 id：`deva`（`plugin.json`）· 包名：`studio-plugin-deva` · 版本与 `package.json` 同步
+- 插件 id：`deva`（`plugin.json`）· 包名：`studio-plugin-deva` · 版本跟随 Deva 桌面 `apps/desktop/package.json`，当前为 **0.1.18**；插件两份清单保持一致
 - 头像：`icon.png` 直接取自 `apps/desktop/build/icon.png`（Deva 的应用图标），宿主加载时内联成
   `data:image/png;base64,…` 写进插件记录；Agent 描述符的 `icon` 回落到它，所以 Studio 里显示的是
   Deva 的图标，不再是宿主默认头像
@@ -28,7 +28,7 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
 
 ## Studio 0.8.39 兼容基线
 
-插件 0.8.60 对齐 Studio 0.8.39 的 SDK 1.0.0。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
+插件 0.1.18 使用 Studio 0.8.39 的 SDK 1.0.0。插件版本从本次起跟随 Deva，不再沿用 0.8.x 独立编号；Studio 与 SDK 版本保持各自含义。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
 Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时，高风险工具执行前会请求宿主审批，
 同一操作可按工具名及完整参数的摘要复用会话授权。权限切换从下一轮生效。
 Global 模式显式声明 `modelSwitching: true`，同一会话下一轮使用 `run.model` 中最新的模型和推理强度。
@@ -37,6 +37,21 @@ SDK 与宿主指南同步自官方 `v0.8.39`（`f37a6d94e2117654db02b982efdc086d
 
 升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功
 不能证明 Desktop 已打开新页面；界面验收必须在已授权的真实 Studio Desktop 上另行确认。
+
+### Deva 0.1.18 功能覆盖
+
+此分支已合入上游 `cae2d88`。合并桌面源码与迁移插件行为是两项工作；当前覆盖如下，不表示两种宿主的全部功能等价。
+
+| 上游更新 | 插件实现与边界 |
+| --- | --- |
+| 上下文窗口滑块 | 模型设置页提供分档、精确输入、当前值，双向联动。Global 使用所选桌面模型的窗口；scoped 仍由 Studio 注入模型窗口 |
+| 上下文分项 | 每步通过状态消息显示系统、工具、MCP、记忆清单、子智能体、消息的估算与窗口占比；估算不是供应商 usage，也不是桌面原生上下文卡片 |
+| 长工具回合压缩 | 自动在已知窗口 80% 预算前构造摘要视图，保留原始请求、最新交换、完整历史和 checkpoint；显示压缩中状态。没有手动压缩入口，也不改写 Studio 历史 |
+| 记忆操作显示标题 | 读、写、删事件携带标题；状态消息显示待处理的记忆标题，实际工具调用仍按原始参数执行。工具行如何渲染由 Studio 控制 |
+| 手机端只显示最终回复、隐藏过程 | 尚未实现与桌面相同的呈现规则；插件继续输出完整流式过程，返回结果包含中间说明；需要 Studio 界面支持 |
+| 桌面窗口禁用缩放与菜单 | 属于 Deva Electron 窗口代码；插件没有修改 Studio 窗口的接口 |
+
+上述页面行为由 DOM 桩测试、运行时由自动化测试验证；尚未完成真实 Studio Desktop/手机界面的视觉验收。其它尚未提供的能力见下文，不能仅凭版本号一致判断功能全量对齐。
 
 ## 它怎么跑
 

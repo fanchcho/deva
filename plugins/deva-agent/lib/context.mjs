@@ -17,7 +17,14 @@ export function contextBreakdown(system, tools, messages, extraTools = []) {
   }
   return out
 }
-export async function prepareContext({ model, run, system, tools, messages, state, onUsage = () => {} }) {
+export function formatContextUsage(system, tools, messages, extraTools, limit) {
+  const breakdown = contextBreakdown(system, tools, messages, extraTools)
+  const total = estimate({ system, tools, messages })
+  const window = Number.isSafeInteger(limit) && limit > 0
+    ? ` / ${limit} tokens（${Math.round(total / limit * 100)}%）` : ' tokens（窗口未知）'
+  return `上下文估算 ${total}${window}｜系统 ${breakdown.system} · 工具 ${breakdown.tools} · MCP ${breakdown.mcpTools} · 记忆清单 ${breakdown.listings} · 子智能体 ${breakdown.subagents} · 消息 ${breakdown.messages}`
+}
+export async function prepareContext({ model, run, system, tools, messages, state, onUsage = () => {}, onCompact = async () => {} }) {
   const limit = run.model?.contextWindow
   const budget = Number.isSafeInteger(limit) && limit >= 1000 ? Math.floor(limit * 0.8) : null
   const view = () => state.through ? [
@@ -27,6 +34,7 @@ export async function prepareContext({ model, run, system, tools, messages, stat
   ] : messages
   const fits = value => estimate({ system, tools, messages: value }) <= budget
   if (!budget || fits(view())) return view()
+  await onCompact()
   const pending = new Set()
   const cuts = []
   for (let i = 0; i < messages.length; i++) {
