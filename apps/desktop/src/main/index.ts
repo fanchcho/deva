@@ -1,12 +1,10 @@
-import { app, shell, BrowserWindow, ipcMain, nativeTheme, Tray, Menu, dialog } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, nativeTheme, Tray, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { getConfig, getDevaHome, registerConfigIpc } from './services/config'
+import { getConfig, registerConfigIpc } from './services/config'
 import { getAppIcon, getTrayIcon } from './services/tray-icon'
 import { registerWorkspaceIpc } from './services/workspace'
-import { recordCredentialContext, registerSecretsIpc } from './services/secrets'
-import { startCliBridge } from './services/cli-bridge'
-import { historyLocked } from './services/chat-state'
+import { registerSecretsIpc } from './services/secrets'
 import { registerProviderIpc } from './services/provider'
 import { hasActiveTurns, registerChatIpc, settleActiveTurns } from './services/chat'
 import { registerContextUsageIpc } from './services/context-usage'
@@ -341,14 +339,6 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
-  try {
-    getDevaHome()
-    recordCredentialContext()
-  } catch (error) {
-    dialog.showErrorBox('Deva 数据目录不可用 / data directory unavailable', String(error))
-    app.exit(1)
-    return
-  }
   electronApp.setAppUserModelId('dev.sqfcy.deva')
   // 便携版没有开始菜单快捷方式：注册通知显示名与图标，否则通知标题是原始 ID（须早于第一条通知）
   registerToastIdentity('dev.sqfcy.deva')
@@ -386,8 +376,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('window:minimize', () => mainWindow?.minimize())
   ipcMain.handle('window:toggle-maximize', () => {
     if (!mainWindow) return
-    if (mainWindow.isMaximized()) mainWindow.unmaximize()
-    else mainWindow.maximize()
+    mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
   })
   ipcMain.handle('window:close', () => mainWindow?.close())
   ipcMain.handle('window:is-fullscreen', () => mainWindow?.isFullScreen() ?? false)
@@ -407,7 +396,6 @@ if (!app.requestSingleInstanceLock()) {
 
   // 会话编排（Agent 主循环：流式 → 工具 → 权限 → 回灌）
   registerChatIpc(() => mainWindow)
-  void startCliBridge(historyLocked).catch(() => console.warn('[cli-bridge] 本地 CLI 存储服务启动失败'))
   // 上下文占用（输入框模型面板）：订阅会话总线记下回合中的读数，须在 chat 之后。
   registerContextUsageIpc()
   registerReadSyncIpc(() => mainWindow)

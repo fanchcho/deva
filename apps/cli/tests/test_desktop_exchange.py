@@ -20,6 +20,10 @@ from deva_cli.infrastructure.persistence.session import Session
 class ExchangeTests(unittest.TestCase):
     setUp = test_desktop.DesktopTests.setUp
 
+    def test_stock_desktop_reports_missing_optional_bridge(self):
+        with self.assertRaisesRegex(RuntimeError, "stock main"):
+            LiveDesktop(self.home).call("sessions")
+
     def session(self):
         session = Session(self.root)
         session.messages = [{"role": "user", "content": "first"}, {"role": "assistant", "content": "answer"}]
@@ -60,7 +64,7 @@ class ExchangeTests(unittest.TestCase):
 
     def bridge(self):
         script = """
-import {startCliBridge} from './apps/desktop/src/main/services/cli-bridge.ts';
+import {startCliBridge} from './apps/cli/integrations/desktop/cli-bridge.ts';
 import {getSession,save} from './apps/desktop/src/main/services/chat-store.ts';
 const busySessions=new Set();
 import {onSessionsChanged,onStepSaved} from './apps/desktop/src/main/services/chat-bus.ts';

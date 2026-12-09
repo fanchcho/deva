@@ -13,7 +13,10 @@ class LiveDesktop(Desktop):
     live = True
 
     def call(self, operation, **input):
-        descriptor = super().read(".cli-bridge.json")
+        try:
+            descriptor = super().read(".cli-bridge.json")
+        except FileNotFoundError:
+            raise RuntimeError("desktop bridge unavailable: stock main does not enable --desktop-live; use offline mode after closing desktop or explicitly integrate the CLI bridge") from None
         port, token = descriptor.get("port"), descriptor.get("token")
         if (descriptor.get("version") != 1 or not isinstance(port, int) or not 0 < port < 65536
                 or not isinstance(token, str) or len(token) != 64):

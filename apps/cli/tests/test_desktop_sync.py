@@ -73,7 +73,7 @@ class DesktopSyncTests(unittest.TestCase):
                   "const s=getSession('chat1'); console.log(JSON.stringify({messages:s.messages,meta:listSessions().find(x=>x.id==='chat1')}));")
         env = dict(os.environ, DEVA_HOME=str(self.home))
         run = subprocess.run(["node", "--experimental-strip-types", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-                              "--import", "./apps/desktop/test/support/register.mjs", "--input-type=module", "-e", script],
+                              "--import", "./apps/cli/tests/support/register.mjs", "--input-type=module", "-e", script],
                              cwd=repo, env=env, capture_output=True, text=True, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
         result = json.loads(run.stdout)

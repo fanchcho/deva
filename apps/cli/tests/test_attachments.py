@@ -92,7 +92,7 @@ class AttachmentTests(unittest.TestCase):
         script = ("import {getSession} from './apps/desktop/src/main/services/chat-store.ts';"
                   "console.log(JSON.stringify(getSession('media').messages));")
         run = subprocess.run(["node", "--experimental-strip-types", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-            "--import", "./apps/desktop/test/support/register.mjs", "--input-type=module", "-e", script],
+            "--import", "./apps/cli/tests/support/register.mjs", "--input-type=module", "-e", script],
             cwd=Path(__file__).resolve().parents[3], env=dict(os.environ, DEVA_HOME=str(self.home)),
             capture_output=True, text=True, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)

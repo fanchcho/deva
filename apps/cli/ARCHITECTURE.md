@@ -240,18 +240,18 @@ snapshot 提取正文及可见交互元素，编号绑定真实 ElementHandle；
 
 ## 17. 跨运行时数据目录所有权
 
-Python infrastructure/persistence/data_lock.py 与桌面 data-home-lock.ts 共同实现 `.deva-writer-lock` 协议：原子 mkdir 决定唯一持有者，owner.json 记录 version/token/pid/host/runtime；释放前必须核验 token，随后 unlink owner 和 rmdir 空目录。已有目录、未知 owner、崩溃遗留锁都不自动接管，避免 PID 复用或延迟进程造成双写。
+Python infrastructure/persistence/data_lock.py 与可选集成 integrations/desktop/data-home-lock.ts 共同实现 `.deva-writer-lock` 协议：原子 mkdir 决定唯一持有者，owner.json 记录 version/token/pid/host/runtime；释放前必须核验 token，随后 unlink owner 和 rmdir 空目录。已有目录、未知 owner、崩溃遗留锁都不自动接管，避免 PID 复用或延迟进程造成双写。
 
-桌面 getDevaHome 在设置缓存路径之前取得锁，进程 exit 才释放，覆盖配置、会话缓存、记忆、任务与退出落盘。主入口在注册服务前显式取得数据目录，失败时显示错误并退出。CLI offline 命令整个生命周期持锁，sync_session/mutate_memory/run_due 同时保护直接调用入口；线程 RLock 串行化，进程和真实目录组成的 key 支持同进程嵌套操作。已有每会话和每文件的 OS 锁、磁盘快照校验继续生效。
+原版 main 不挂接该锁。外部桌面若采用此协议，必须在读写数据前取得锁、退出时释放；本分支不修改桌面启动入口。CLI offline 命令整个生命周期持锁，sync_session/mutate_memory/run_due 同时保护直接调用入口；线程 RLock 串行化，进程和真实目录组成的 key 支持同进程嵌套操作。已有每会话和每文件的 OS 锁、磁盘快照校验继续生效。
 
 离线独占范围是整个桌面数据目录，防止桌面模块级缓存覆盖 Python 写入。在线模式由桌面承担唯一写入职责，见下一节；双方同时追加的历史仍需冲突处理，不自动合并。只读 CLI 可继续访问，读取不是多文件原子快照。异常锁需确认所有写入者退出后人工恢复，操作步骤见 README。
 
-test_data_lock.py 以真实 Node 配置入口和 Python 子进程验证两个方向互斥、桌面正常退出后释放、三种 CLI 写入口被阻止、Python 嵌套调用、异常清理、强杀后拒绝抢锁以及所有权改变后保留锁。Linux 本地文件系统通过；跨系统和网络文件系统的行为仍需专项验收。
+test_data_lock.py 以显式取得可选集成锁的 Node 进程和 Python 子进程验证两个方向互斥、桌面正常退出后释放、三种 CLI 写入口被阻止、Python 嵌套调用、异常清理、强杀后拒绝抢锁以及所有权改变后保留锁。Linux 本地文件系统通过；跨系统和网络文件系统的行为仍需专项验收。
 
 
 ## 18. 在线存储、并发与恢复
 
-`--desktop-live` 连接本分支桌面的 127.0.0.1 随机端口服务。`.cli-bridge.json` 通过权限 0600 的临时文件原子落盘，包含端口和随机令牌。Python 禁用代理，服务拒绝浏览器 Origin 与错误鉴权。此接口不执行模型或命令，仅交换数据；桌面仍持有整个数据目录写锁。
+`--desktop-live` 连接已显式接入 integrations/desktop/cli-bridge.ts 的桌面 127.0.0.1 随机端口服务；原版 main 不默认启用。`.cli-bridge.json` 通过权限 0600 的临时文件原子落盘，包含端口和随机令牌。Python 禁用代理，服务拒绝浏览器 Origin 与错误鉴权。此接口不执行模型或命令，仅交换数据；接入者必须在服务生命周期内持有数据目录写锁。
 
 会话写入采用快照 revision + 幂等 token。桌面检查 historyLocked，验证新增消息和完整工具批次，调用既有 chat-store.save，确认会话文件与索引都已写入，发布 sessions/step/member_report 事件。消息持久化成功但索引失败时保留内存回执，重试重新保存并确认索引；已写入但响应丢失不会重复追加。正在运行、压缩或回滚的桌面会话拒绝交换。
 

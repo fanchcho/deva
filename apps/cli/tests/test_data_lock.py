@@ -15,8 +15,8 @@ from deva_cli.application.tasks import run_due
 
 ROOT = Path(__file__).resolve().parents[3]
 NODE = ["node", "--experimental-strip-types", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-        "--import", "./apps/desktop/test/support/register.mjs", "--input-type=module", "-e"]
-IMPORT = "import {getDevaHome} from './apps/desktop/src/main/services/config.ts'; getDevaHome();"
+        "--import", "./apps/cli/tests/support/register.mjs", "--input-type=module", "-e"]
+IMPORT = "import {acquireDataHomeLock} from './apps/cli/integrations/desktop/data-home-lock.ts'; const release=acquireDataHomeLock(process.env.DEVA_HOME); process.on('exit',release);"
 
 
 class DataLockTests(unittest.TestCase):

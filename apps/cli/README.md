@@ -33,6 +33,8 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 桌面会话可导入文本、用户图片/PDF、函数调用、Gemini 工具签名、角色和成员名单，按桌面压缩边界提取模型上下文。导入创建独立 CLI 会话并记录来源，展示边车与旧压缩归档仍保留。成员通过主会话继续；工具结果图片和音视频仍受限。恢复时继续传入同一 `--deva-home`。
 
+本分支以 `origin/main` 为基线，仅新增 `apps/cli/`；不修改桌面、Web、部署、CI 或根目录配置。可选集成说明见 [桌面集成边界](integrations/desktop/README.md)。
+
 ## 离线写回桌面会话
 
 完成 CLI 续聊后，关闭桌面及其他写入者，显式同步新增消息：
@@ -49,7 +51,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /original/workspace \
 
 源文件自导入/上次同步后改变，或已同步的 CLI 历史被修改时，会拒绝覆盖。重复同步没有新增内容时不重复追加。中断后的同步意图保存在 CLI 会话中，再执行同一命令可补齐会话或索引写入；若两端同时变动则报冲突，不自动合并。
 
-含原生推理状态、签名工具、工具图片或音视频等尚无法无损转换的历史会拒绝写回。仅支持离线追加同步，不是桌面与 CLI 同时打开的实时双向同步；本分支桌面与 CLI 已共用数据目录独占锁，防止两端并发写入。
+含原生推理状态、签名工具、工具图片或音视频等尚无法无损转换的历史会拒绝写回。仅支持离线追加同步，不是桌面与 CLI 同时打开的实时双向同步；CLI 写入者共用数据目录独占锁；原版 main 桌面不接入此锁，写入前必须退出桌面。
 
 ## 双向交换与桌面在线模式
 
@@ -61,7 +63,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project \
   --exchange-desktop-session CLI会话ID
 ```
 
-桌面运行本分支版本时，可直接使用在线模式：
+仅当桌面显式接入 `integrations/desktop/cli-bridge.ts` 并启动存储桥时，才能使用在线模式；原版 main 桌面不提供此服务：
 
 ```bash
 PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project \
@@ -90,7 +92,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data --workspa
 
 桌面 `secrets.json` 可通过原生系统凭据适配器读取，安装 `pip install './apps/cli[credentials]'`。环境密钥优先；未设置时，按所选服务商解密原密文。模型与 MCP secretRef 共用读取器，明文仅在内存中使用，不修改密钥库，也不进入日志或会话。
 
-格式按本仓库 Electron 33.4.11：Linux Secret Service 使用 `secret-tool lookup application <原应用名>`，KWallet 使用 qdbus；macOS 使用 `security` 定位 Safe Storage 项；Windows 使用当前账户 DPAPI 解开 Electron Local State 密钥并进行 AES-GCM 解密。升级后的桌面写入非敏感 `credentials-context.json` 定位应用名、后端及 userData；旧安装可用 `--credential-app`，Windows 可用 `--desktop-user-data` 指定原目录。系统钥匙环可能要求本机授权；缺依赖、密钥错误或拒绝授权均报错。Linux/macOS 密文参数及 Windows 密钥封装逻辑已通过夹具测试，真实 Windows/macOS/KWallet/Secret Service 授权仍需平台实测。
+格式按本仓库 Electron 33.4.11：Linux Secret Service 使用 `secret-tool lookup application <原应用名>`，KWallet 使用 qdbus；macOS 使用 `security` 定位 Safe Storage 项；Windows 使用当前账户 DPAPI 解开 Electron Local State 密钥并进行 AES-GCM 解密。如外部桌面提供非敏感 `credentials-context.json`，CLI 可据此定位应用名、后端及 userData；原版 main 不生成此文件，可用 `--credential-app`，Windows 可用 `--desktop-user-data` 指定原目录。系统钥匙环可能要求本机授权；缺依赖、密钥错误或拒绝授权均报错。Linux/macOS 密文参数及 Windows 密钥封装逻辑已通过夹具测试，真实 Windows/macOS/KWallet/Secret Service 授权仍需平台实测。
 
 ## MCP 工具
 
@@ -212,7 +214,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --workspace /project --deva-home /path/t
 
 支持 once 和五段 cron、IANA 时区、桌面夏令时行为；错过多次只补跑一次，记录 skipped。任务会话在 CLI 侧持久恢复，并离线追加同步回桌面；无任务会话时创建桌面格式空会话后导入。成功清零错误计数，周期任务连续五次错误暂停，一次性任务无论成败不自动重试；运行记录保留最近 50 条，未知字段保留。
 
-执行前记录持久运行意图。进程崩溃后的下一次扫描把结果不确定的任务标记 error/aborted，需检查后恢复，不自动重跑。CLI 运行器与本分支桌面通过数据目录锁互斥。启用决策门或主会话交接的任务明确报告 unsupported 并保持原状态，不绕过规则。无人值守任务不提供 memory_write/delete。尚未迁移任务创建编辑、常驻调度进程、桌面通知/交接、动态角色重绑定。
+执行前记录持久运行意图。进程崩溃后的下一次扫描把结果不确定的任务标记 error/aborted，需检查后恢复，不自动重跑。CLI 运行器之间通过数据目录锁互斥，运行前须退出原版桌面。启用决策门或主会话交接的任务明确报告 unsupported 并保持原状态，不绕过规则。无人值守任务不提供 memory_write/delete。尚未迁移任务创建编辑、常驻调度进程、桌面通知/交接、动态角色重绑定。
 
 ## 浏览器核心操作
 
@@ -254,7 +256,7 @@ PYTHONPATH=apps/cli python3 -m deva_cli --deva-home /path/to/deva-data \
   --desktop-write-offline --persona engineer '记住：本项目修改后需要运行回归测试'
 ```
 
-此时向模型提供 `memory_write` 和 `memory_delete`，操作仍需终端批准，或由 `--yes` 显式放行。`--desktop-write-offline` 是用户对其他写入者已停止的声明，不是自动进程检测。本分支桌面和 CLI 共同检查数据目录锁，遇到占用会拒绝启动写入；旧版桌面不识别此锁，仍必须手动关闭。
+此时向模型提供 `memory_write` 和 `memory_delete`，操作仍需终端批准，或由 `--yes` 显式放行。`--desktop-write-offline` 是用户对其他写入者已停止的声明，不是自动进程检测。CLI 检查数据目录锁，遇到占用拒绝写入；原版 main 桌面不识别此锁，必须手动关闭。
 
 写入沿用桌面 v2 JSON 格式和 ID 前缀，支持 global/role/project、按 ID 更新、同标题去重、时间戳及未知字段保留。标题/正文和条数/索引预算按桌面规则限制；达到上限会报错，自动归纳尚未迁移。旧格式或损坏数据拒绝写入。
 
@@ -286,7 +288,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=apps/cli out/agent-tmp/cli-test/venv/bin/py
 
 ## 桌面与 CLI 的数据目录独占锁
 
-本分支两端使用同一 `<DEVA_HOME>/.deva-writer-lock/`。桌面在首次访问数据目录、载入缓存之前取得锁，直到进程退出才释放；关闭窗口驻留托盘时仍持锁。CLI 使用 `--desktop-write-offline` 时持锁至命令结束，会话写回、记忆写入和任务扫描的内部入口也自行取得锁，嵌套调用可重入。只读 CLI 配置/会话查询不取得写锁，也不保证多个文件的快照一致性。
+CLI 使用 `<DEVA_HOME>/.deva-writer-lock/`。可选的 `integrations/desktop/data-home-lock.ts` 提供相同协议，供外部桌面接入；原版 main 桌面未启用。CLI 使用 `--desktop-write-offline` 时持锁至命令结束，会话写回、记忆写入和任务扫描的内部入口也自行取得锁，嵌套调用可重入。只读 CLI 配置/会话查询不取得写锁，也不保证多个文件的快照一致性。
 
 锁使用原子创建目录取得所有权，owner.json 记录版本、随机 token、PID、主机名和运行时。遇到已存在目录即拒绝，不按文件年龄或 PID 判断而强抢。正常退出核验 token 后移除所有权记录和空锁目录；SIGKILL、断电或初始化途中失败可能留下锁，两端都会保持拒绝状态。
 

@@ -13,21 +13,6 @@ out/
 npm-debug.log*
 pnpm-debug.log*
 
-# Crash dumps
-core
-# Python CLI domain package is source, not a crash dump.
-!/apps/cli/deva_cli/core/
-!/apps/cli/deva_cli/core/**
-core.*
-
-# 生成的工程梳理快照：体积大、随代码很快过期，不入库。
-docs/FUNCTION-INDEX.md
-docs/PROJECT-MAP.md
-docs/PROJECT-MAP-FUNCTIONS-*.md
-
-# 验证证据（本地产物，不入库；CI 脚本与报告见根目录 out/）
-.evidence/
-
 # OS / Editor
 .DS_Store
 Thumbs.db
@@ -44,13 +29,3 @@ Thumbs.db
 
 # Design mockups
 design/
-
-# 根 out 只纳入仍在使用的运维文档与检查脚本；产物及临时区忽略。
-!/out/
-/out/*
-!/out/docs/
-!/out/docs/**
-!/out/scripts/
-!/out/scripts/**
-/out/artifacts/
-/out/agent-tmp/

@@ -7,7 +7,6 @@ import { getConfig, getDevaHome } from './config'
 import { detectShells } from './shells'
 import { loadProjectDoc, PROJECT_DOC_NAME, type ProjectDoc } from './project-doc'
 import { streamChat } from '../providers'
-import { saveGitIdentity } from './git-identity'
 
 /**
  * Git 源代码管理服务（主进程）。
@@ -186,22 +185,13 @@ function runGitRaw(
 ): Promise<RunResult> {
   const git = resolveGitPath()
   if (!git) return Promise.resolve({ code: -1, stdout: '', stderr: 'git-not-found' })
-  // core.quotepath=false：diff/log 里的中文路径按原文输出，不再转成 \346\226\207 这种八进制转义。
-  // LC_ALL 用 C.UTF-8 而不是 C：C 是 ASCII 区域，非 ASCII 文件名会被替换/转义。
-  const locale = process.platform === 'win32' ? process.env.LC_ALL : 'C.UTF-8'
-  const argv = ['-c', 'core.quotepath=false', ...args]
   return new Promise((res) => {
     const child = execFile(
       git,
-      argv,
+      args,
       {
         cwd,
-        env: {
-          ...process.env,
-          GIT_TERMINAL_PROMPT: '0',
-          GIT_OPTIONAL_LOCKS: '0',
-          ...(locale ? { LC_ALL: locale } : {})
-        },
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
         maxBuffer: MAX_BUFFER,
         timeout,
         windowsHide: true
@@ -758,7 +748,12 @@ export function registerGitIpc(): void {
     'git:set-config',
     async (_e, dir: string, name: string, email: string, global: boolean) => {
       assertInside(dir)
-      return saveGitIdentity(runGit, dir, name, email, global)
+      const scope = global ? '--global' : '--local'
+      if (typeof name === 'string' && name.trim())
+        await runGit(dir, ['config', scope, 'user.name', name.trim()])
+      if (typeof email === 'string' && email.trim())
+        await runGit(dir, ['config', scope, 'user.email', email.trim()])
+      return { ok: true as const }
     }
   )
 
