@@ -68,6 +68,32 @@ test('unapproved and HTTP failures retain local catalog, and empty failures are 
   assert.match(empty.message, /HTTP 401/)
 })
 
+test('Studio preset fallback only sees timeout when the whole catalog timed out', async t => {
+  const base = await upstream(t, () => {})
+  const run = setup(base)
+  const timeout = AbortSignal.timeout.bind(AbortSignal)
+  t.mock.method(AbortSignal, 'timeout', () => timeout(250))
+  const local = await listAgentModels(run)
+  assert.equal(local.status, 'ready')
+  assert.ok(local.models.some(m => m.id === agentModelId('one:local')))
+
+  const { models } = JSON.parse(readFileSync(file, 'utf8'))
+  models.providers[0].models = []
+  delete models.activeModelId
+  writeFileSync(file, JSON.stringify({ models }))
+  const unavailable = await listAgentModels(run)
+  assert.equal(unavailable.status, 'timeout')
+  assert.deepEqual(unavailable.models, [])
+
+  const denied = await upstream(t, (_req, res) => { res.writeHead(401); res.end() })
+  run.config.modelTrustedBases.push(denied)
+  models.providers.push({ ...models.providers[0], id: 'two', apiHost: denied })
+  writeFileSync(file, JSON.stringify({ models }))
+  const mixed = await listAgentModels(run)
+  assert.equal(mixed.status, 'error')
+  assert.match(mixed.message, /HTTP 401/)
+})
+
 test('session selection rejects malformed global IDs and requires a complete scoped lease', async () => {
   const run = setup('https://example.com/v1')
   for (const id of ['bad', 'deva-model:%FF', agentModelId('one:')]) {

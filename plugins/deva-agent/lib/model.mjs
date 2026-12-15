@@ -13,6 +13,9 @@
 
 import { DsmlGuard, settleDsml } from './dsml.mjs'
 import { SseParser } from './sse.mjs'
+import { MODEL_USER_AGENT } from './version.mjs'
+
+const MODEL_HEADERS = { 'content-type': 'application/json', 'user-agent': MODEL_USER_AGENT }
 
 const ANTHROPIC_VERSION = '2023-06-01'
 
@@ -130,7 +133,7 @@ async function chatCompletions({ model, messages, tools, system, token, baseUrl,
   }
   const request = {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(!chatRequest || token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { ...MODEL_HEADERS, ...(!chatRequest || token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
     signal,
   }
@@ -231,7 +234,7 @@ async function anthropic({ model, messages, tools, system, token, baseUrl, signa
   }
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': token, authorization: `Bearer ${token}`, 'anthropic-version': ANTHROPIC_VERSION },
+    headers: { ...MODEL_HEADERS, 'x-api-key': token, authorization: `Bearer ${token}`, 'anthropic-version': ANTHROPIC_VERSION },
     body: JSON.stringify(body),
     signal,
   })
@@ -319,7 +322,7 @@ async function codexResponses({ model, messages, tools, system, token, baseUrl, 
   }
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    headers: { ...MODEL_HEADERS, authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
     signal,
   })

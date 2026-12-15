@@ -2,6 +2,7 @@ import { normalizeBaseUrl, requestCustomModel } from './custom-model-network.mjs
 import { readCredential, resolveCustomEndpoint } from './model-selection.mjs'
 import { desktopModelState } from './desktop-models.mjs'
 import { validateStoredModel } from './storage-contracts.mjs'
+import { MODEL_USER_AGENT } from './version.mjs'
 
 const positive = (...values) => values.find(v => Number.isSafeInteger(v) && v > 0)
 export function parseModels(value) {
@@ -75,7 +76,8 @@ export async function discoverModels(run, input, { timeoutMs = 15000 } = {}) {
   })
   try {
     // Bound DNS lookup as well as the socket; the shared transport rechecks signal before connecting.
-    const value = await Promise.race([aborted, requestCustomModel(endpoint, { method: 'GET', json: true, signal, headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {} })])
+    const headers = { 'user-agent': MODEL_USER_AGENT, ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) }
+    const value = await Promise.race([aborted, requestCustomModel(endpoint, { method: 'GET', json: true, signal, headers })])
     const models = parseModels(value)
     if (apiKey && JSON.stringify(models).includes(apiKey)) throw new Error('模型列表包含敏感凭据，已拒绝回传')
     // 列表成功 ≠ 对话可用：只给本地结论，绝不额外发 chat/completions 探测。
@@ -83,8 +85,8 @@ export async function discoverModels(run, input, { timeoutMs = 15000 } = {}) {
     const safeProbe = { sentAuthorization: Boolean(authProbe.sentAuthorization), chatAuthorized: authProbe.chatAuthorized, ...(authProbe.reason ? { reason: apiKey ? String(authProbe.reason).split(apiKey).join('[redacted]') : String(authProbe.reason) } : {}) }
     return { models, authProbe: safeProbe }
   } catch (error) {
-    if (timeout.aborted) throw new Error('获取模型列表超时，请检查地址或稍后重试')
     if (run.signal?.aborted) throw new Error('获取模型列表已取消')
+    if (timeout.aborted) throw Object.assign(new Error('获取模型列表超时，请检查地址或稍后重试'), { code: 'ETIMEDOUT' })
     if (/HTTP (401|403)/.test(error.message)) throw new Error('模型列表鉴权失败（HTTP ' + error.message.match(/HTTP (\d+)/)[1] + '），请检查该地址的 API Key 与访问权限')
     if (/HTTP 404/.test(error.message)) throw new Error('模型列表接口不存在（HTTP 404），请检查 Base URL 或手动输入模型名')
     throw error

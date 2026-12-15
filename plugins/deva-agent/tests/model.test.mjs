@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { customModelEndpoint, requestCustomModel } from '../lib/custom-model-network.mjs'
+import { discoverModels } from '../lib/model-discovery.mjs'
 import { endpoint, callModel, sseFrames } from '../lib/model.mjs'
 
 /** 起一个只在 127.0.0.1 上回放固定 SSE 的假网关。 */
@@ -20,6 +23,27 @@ const sse = (response, frames) => {
   for (const frame of frames) response.write(`data: ${JSON.stringify(frame)}\n\n`)
   response.end('data: [DONE]\n\n')
 }
+
+test('all model protocols, direct chat and discovery send the versioned Deva User-Agent', async () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const seen = []
+  const server = await gateway((request, response) => {
+    seen.push(request.headers['user-agent'])
+    if (request.method === 'GET') return response.end('{"data":[{"id":"test"}]}')
+    sse(response, [{ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }])
+  })
+  try {
+    const baseUrl = `${server.baseUrl}/v1`
+    const input = { baseUrl, model: { model: 'test' }, token: 'tk', messages: [], tools: [], onDelta: async () => {} }
+    for (const apiMode of ['chat_completions', 'anthropic_messages', 'codex_responses']) {
+      await callModel({ ...input, apiMode })
+    }
+    const direct = customModelEndpoint(baseUrl, [baseUrl])
+    await callModel({ ...input, chatRequest: request => requestCustomModel(direct, request) })
+    await discoverModels({ config: { modelTrustedBases: [baseUrl] } }, { baseUrl, apiKey: '' })
+    assert.deepEqual(seen, Array(5).fill(`deva/${version}`))
+  } finally { await server.close() }
+})
 
 test('endpoint joins /v1 only once', () => {
   assert.equal(endpoint('http://x/api/models', '/chat/completions'), 'http://x/api/models/v1/chat/completions')

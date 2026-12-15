@@ -10,7 +10,7 @@ import { createCheckpointController } from './checkpoint.mjs'
  * 自定义密钥只在服务端保存、读取，不维护模型目录。身份可选：每轮按 user+profile 作用域里保存的选择组装提示词，
  * 没选过就用默认身份（deva）。
  */
-import { readFileSync } from 'node:fs'
+import { PLUGIN_VERSION } from './version.mjs'
 import { IDENTITY_META } from './identities.mjs'
 import { resolveIdentityId } from './selection.mjs'
 import { loadIdentityRecord } from './deva-home.mjs'
@@ -25,14 +25,6 @@ import { runAgentTurn } from './loop.mjs'
 import { executeTool } from './tools.mjs'
 import { McpPool, parseServerConfig } from './mcp.mjs'
 import { listStudioServers } from './studio-mcp.mjs'
-
-function packageVersion() {
-  try {
-    return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0.1.0'
-  } catch {
-    return '0.1.0'
-  }
-}
 
 const PROTOCOLS = ['chat_completions', 'anthropic_messages', 'codex_responses']
 
@@ -149,7 +141,6 @@ async function runWithMcp({ run, input, system, workspaceDir, facts, identity, l
  * @param {{ log?: { info: Function, warn: Function }, runTurn?: Function, identityId?: string|null, plugin?: { state: object, config: object } }} options
  */
 export function createAgentDefinition({ log = console, runTurn = runAgentTurn, identityId = null, plugin } = {}) {
-  const version = packageVersion()
   const fixed = identityId ? IDENTITY_META[identityId] : null
   return {
     id: fixed ? fixed.id : 'deva',
@@ -159,7 +150,7 @@ export function createAgentDefinition({ log = console, runTurn = runAgentTurn, i
       ? `Deva 项目 Agent（固定身份：${fixed.name}）：读写本仓库代码、跑 pnpm 检查与构建，用 Studio 现存模型直接对话。`
       : 'Deva 项目 Agent：读写本仓库代码、跑 pnpm 检查与构建；在 Deva 设置中选择、新增或编辑身份。',
     agentApiVersion: 1,
-    getStatus: async () => ({ installed: true, version, source: 'plugin' }),
+    getStatus: async () => ({ installed: true, version: PLUGIN_VERSION, source: 'plugin' }),
     management: {
       settings: () => ({ viewId: 'identity' }),
     },

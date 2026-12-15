@@ -10,7 +10,9 @@ export async function listAgentModels(run) {
   const configured = await listConfiguredModels(run)
   const choices = new Map(desktop.choices.map(route => [route.ref, route]))
   const problems = []
-  await Promise.all(desktop.providers.filter(p => p.enabled && (p.purpose ?? 'llm') === 'llm').map(async provider => {
+  const providers = desktop.providers.filter(p => p.enabled && (p.purpose ?? 'llm') === 'llm')
+  let timeouts = 0
+  await Promise.all(providers.map(async provider => {
     let apiKey = ''
     try {
       if (provider.adapter !== 'openai') throw new Error('远端目录仅支持 OpenAI /models；本地模型已保留')
@@ -24,6 +26,7 @@ export async function listAgentModels(run) {
         if (!choices.has(ref)) choices.set(ref, { ...model, ref, providerId: provider.id, modelName: model.id })
       }
     } catch (error) {
+      if (error?.code === 'ETIMEDOUT') timeouts++
       let message = String(error?.message || error)
       if (apiKey) message = message.split(apiKey).join('[REDACTED]')
       message = message.replace(/(Bearer\s+|(?:api[_-]?key|token|secret|password)["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, '$1[REDACTED]')
@@ -42,8 +45,10 @@ export async function listAgentModels(run) {
     // Keep the legacy id valid for persisted sessions, but don't render it twice.
     models.unshift({ ...defaultModel, id: 'default' }, { ...defaultModel, isDefault: false, hidden: true })
   }
+  // Studio 0.8.44 可在超时时复用最近的预设目录。任何明确答复（含空列表）都应生效。
+  const timedOut = providers.length > 0 && timeouts === providers.length
   return {
-    status: models.length ? 'ready' : problems.length ? 'error' : 'empty',
+    status: models.length ? 'ready' : timedOut ? 'timeout' : problems.length ? 'error' : 'empty',
     source: 'deva-desktop-and-remote', scope: 'available', models,
     ...(problems.length ? { message: `远端目录未完整获取；已保留本地候选。${problems.join('；')}` } : !models.length ? { message: configured.message } : {}),
   }

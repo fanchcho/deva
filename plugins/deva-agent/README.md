@@ -26,13 +26,14 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
   - **模型**（`views: model`，icon `settings`）：读写桌面模型与身份绑定、获取供应商模型列表；密钥只回显状态。
   - **记忆**（`views: memory`，icon `book`）：单列表查看可用的全局/角色/项目记忆，同页新增、编辑、删除；与桌面共用文件，见下方共享记忆说明。
 
-## Studio 0.8.39 兼容基线
+## Studio 0.8.44 兼容基线
 
-插件 0.1.18 使用 Studio 0.8.39 的 SDK 1.0.0。插件版本从本次起跟随 Deva，不再沿用 0.8.x 独立编号；Studio 与 SDK 版本保持各自含义。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
+插件 0.1.18 使用 Studio 0.8.44 的 SDK 1.0.0。插件版本从本次起跟随 Deva，不再沿用 0.8.x 独立编号；Studio 与 SDK 版本保持各自含义。插件与 Agent 均使用 API v1，Node 要求 ≥20，manifest 未指定宿主 semver 下限。
 Agent 声明 `full_access` 和 `ask` 两种权限模式。单聊选择 `ask` 时，高风险工具执行前会请求宿主审批，
 同一操作可按工具名及完整参数的摘要复用会话授权。权限切换从下一轮生效。
 Global 模式显式声明 `modelSwitching: true`，同一会话下一轮使用 `run.model` 中最新的模型和推理强度。
-SDK 与宿主指南同步自官方 `v0.8.39`（`f37a6d94e2117654db02b982efdc086d09866188`），保留 SDK 1.0.0 版本及 MIT 许可。
+SDK 与宿主指南已核对官方 `v0.8.44`（`e2e613327c24545e19c0053ca68f76f84e3f018e`），保留 SDK 1.0.0 版本及 MIT 许可。
+在 Global 模式下，若所有启用的模型提供商均超时且本地没有候选，Deva 返回 `timeout`，由 Studio 在保存预设时判断能否复用最近确认过的模型和推理强度。存在本地候选时仍返回可用列表。鉴权失败、明确的空列表和取消操作不会触发超时回退。
 身份、MCP、Skill、模型和记忆五个设置视图通过 `mount(root, ctx)` 与 `ctx.rpc.call` 接入宿主。
 
 升级步骤、开发监听与回滚见 [INSTALL.md](INSTALL.md)。后端加载、RPC 或测试成功
@@ -57,7 +58,7 @@ SDK 与宿主指南同步自官方 `v0.8.39`（`f37a6d94e2117654db02b982efdc086d
 
 本分支以远程 `origin/main` 为基线，仅新增 `plugins/deva-agent/`。版本检查、lint、安装辅助脚本均在本目录，运行时不导入桌面源码或宿主内部代码。
 
-保留 Studio **v0.8.39 / SDK 1.0.0** 官方模板与指南：`sdk/template/server.mjs`、`client.mjs`、`contracts/plugin.json` 和 `plugin.harness.json`。服务端使用 `apply(ctx)` 注册、契约校验和生命周期清理；前端使用自包含 `mount(root, ctx)` 与 RPC；manifest 声明 API v1、权限和 12 种语言。`.mjs` 已是可执行入口，无需额外 build。模板可在 [Studio 官方 SDK](https://github.com/EKKOLearnAI/ekko-studio/tree/v0.8.39/packages/plugin-sdk/template) 对照。
+保留 Studio **v0.8.44 / SDK 1.0.0** 官方模板与指南：`sdk/template/server.mjs`、`client.mjs`、`contracts/plugin.json` 和 `plugin.harness.json`。服务端使用 `apply(ctx)` 注册、契约校验和生命周期清理；前端使用自包含 `mount(root, ctx)` 与 RPC；manifest 声明 API v1、权限和 12 种语言。`.mjs` 已是可执行入口，无需额外 build。模板可在 [Studio 官方 SDK](https://github.com/EKKOLearnAI/ekko-studio/tree/v0.8.44/packages/plugin-sdk/template) 对照。
 
 在插件目录执行：
 
@@ -281,7 +282,7 @@ npm test
 ### SDK 与发布内容
 
 本插件以 Studio SDK v1 的 Agent 运行时为接入点。官方开发手册：
-https://github.com/EKKOLearnAI/ekko-studio/blob/f37a6d94e2117654db02b982efdc086d09866188/docs/plugins.md 。
+https://github.com/EKKOLearnAI/ekko-studio/blob/e2e613327c24545e19c0053ca68f76f84e3f018e/docs/plugins.md 。
 
 `package.json.files` 列出发布所需入口、运行模块、身份、契约、SDK（含许可/署名）、文档与测试；
 本地证据、审计报告、临时缓存和基线副本不进入 npm 包。安装使用已构建的 `.mjs`，不依赖宿主执行安装脚本。
