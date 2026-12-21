@@ -354,3 +354,124 @@ for (const apiMode of ['anthropic_messages', 'codex_responses']) {
     } finally { await server.close() }
   })
 }
+
+/** 流已经开了头却再也没有下一个字节：半开 TCP / 代理僵死的典型形态。 */
+const stalledResponse = first => {
+  const encoder = new TextEncoder()
+  let sent = false
+  return new Response(new ReadableStream({
+    pull(controller) {
+      if (sent) return new Promise(() => {}) // 永不 settle
+      sent = true
+      controller.enqueue(encoder.encode(first))
+    },
+  }))
+}
+
+test('sseFrames idle watchdog turns a stalled stream into a retryable failure', async () => {
+  const response = stalledResponse('data: {"choices":[{"delta":{"content":"a"}}]}\n\n')
+  const seen = []
+  await assert.rejects(async () => {
+    for await (const data of sseFrames(response, 20)) seen.push(data)
+  }, error => {
+    assert.equal(error.name, 'StreamIdleError')
+    assert.equal(error.retryable, true)
+    return true
+  })
+  assert.deepEqual(seen, ['{"choices":[{"delta":{"content":"a"}}]}'])
+})
+
+test('http 429 carries retry-after and is marked retryable; 401 is not', async () => {
+  const limited = await gateway((_request, response) => {
+    response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '3' })
+    response.end(JSON.stringify({ error: { message: 'rate limited' } }))
+  })
+  try {
+    await assert.rejects(callModel({
+      apiMode: 'chat_completions', model: { model: 'm' }, baseUrl: limited.baseUrl, token: 'tk',
+      messages: [], tools: [], onDelta: async () => {},
+    }), error => {
+      assert.equal(error.status, 429)
+      assert.equal(error.retryable, true)
+      assert.equal(error.retryAfterMs, 3000)
+      return true
+    })
+  } finally { await limited.close() }
+
+  const denied = await gateway((_request, response) => {
+    response.writeHead(401, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ error: { message: 'bad key' } }))
+  })
+  try {
+    await assert.rejects(callModel({
+      apiMode: 'chat_completions', model: { model: 'm' }, baseUrl: denied.baseUrl, token: 'tk',
+      messages: [], tools: [], onDelta: async () => {},
+    }), error => {
+      assert.equal(error.retryable, false)
+      return true
+    })
+  } finally { await denied.close() }
+})
+
+const directChat = body => ({
+  apiMode: 'chat_completions', model: { model: 'm' }, baseUrl: 'https://model.example/v1', token: 'tk',
+  messages: [{ role: 'user', text: 'hi' }], tools: [], onDelta: async () => {},
+  chatRequest: async () => stalledResponse(body),
+})
+
+test('an in-band stream error surfaces the upstream reason and stays retryable', async () => {
+  await assert.rejects(callModel(directChat('data: {"error":{"message":"origin overloaded"}}\n\n')), error => {
+    assert.equal(error.retryable, true)
+    assert.match(error.message, /origin overloaded/)
+    return true
+  })
+})
+
+test('an in-band auth/parameter error is not retried', async () => {
+  await assert.rejects(callModel(directChat('data: {"error":{"message":"invalid api key"}}\n\n')), error => {
+    assert.equal(error.retryable, false)
+    return true
+  })
+})
+
+test('a stream that ends without a finish reason is retryable, not silently accepted', async () => {
+  const server = await gateway((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.write('data: {"choices":[{"delta":{"content":"半截"}}]}\n\n')
+    response.end('data: [DONE]\n\n')
+  })
+  try {
+    await assert.rejects(callModel({
+      ...directChat(''),
+      baseUrl: server.baseUrl,
+      chatRequest: async request => fetch(`${server.baseUrl}/v1/chat/completions`, request),
+    }), error => {
+      assert.equal(error.retryable, true)
+      assert.match(error.message, /流未完成/)
+      return true
+    })
+  } finally { await server.close() }
+})
+
+test('a socket destroyed mid-stream surfaces a retryable failure instead of a raw TypeError', async () => {
+  let attempt = 0
+  const server = await gateway((_request, response) => {
+    attempt++
+    response.writeHead(200, { 'content-type': 'text/event-stream' })
+    response.write('data: {"choices":[{"delta":{"content":"半截"}}]}\n\n')
+    // 半路掐断连接：magpie / 反代最常见的失败形态。
+    response.socket.destroy()
+  })
+  try {
+    await assert.rejects(callModel({
+      ...directChat(''),
+      baseUrl: server.baseUrl,
+      chatRequest: async request => fetch(`${server.baseUrl}/v1/chat/completions`, request),
+    }), error => {
+      assert.equal(error.retryable, true)
+      assert.match(error.message, /中断/)
+      return true
+    })
+    assert.equal(attempt, 1)
+  } finally { await server.close() }
+})

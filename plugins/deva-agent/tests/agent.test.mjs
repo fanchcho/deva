@@ -112,20 +112,34 @@ test('bad tool arguments become a tool result instead of failing the turn', asyn
   } finally { await cleanup() }
 })
 
-test('tool loop stops at the step limit', async () => {
+test('tool limit performs a final synthesis request and never executes its tool calls', async () => {
   const { dir, cleanup } = await workspace()
   try {
     const { run } = fakeRun(dir)
     let calls = 0
+    const executed = []
     const result = await runAgentTurn({
-      run, workspaceDir: dir, system: 'sys', facts: {}, maxSteps: 3,
-      input: { input: [{ type: 'text', text: 'loop' }], history: [], instructions: [], options: {} },
-      model: async () => { calls++; return { text: '', toolCalls: [{ id: `c${calls}`, name: 'list_dir', arguments: '{}' }], finish: 'tool_calls' } },
+      run, workspaceDir: dir, system: 'sys', facts: {}, maxSteps: 2,
+      input: { input: [{ type: 'text', text: 'investigate' }], history: [], instructions: [], options: {} },
+      model: async request => {
+        calls++
+        if (calls <= 2) {
+          return { text: '', toolCalls: [{ id: `c${calls}`, name: 'list_dir', arguments: '{}' }], finish: 'tool_calls' }
+        }
+        assert.match(request.messages.at(-1).text, /达到工具调用上限 2 步/)
+        await request.onDelta('结论：检查已完成，原因是工具步数上限。')
+        // 收尾回合即使模型又发工具调用，也绝不能执行。
+        return { text: '结论：检查已完成，原因是工具步数上限。', toolCalls: [{ id: 'extra', name: 'list_dir', arguments: '{}' }], finish: 'tool_calls' }
+      },
+      execute: async name => { executed.push(name); return 'inspected' },
     })
     assert.equal(calls, 3)
+    assert.equal(executed.length, 2)
+    assert.match(result.content[0].text, /结论：检查已完成/)
     assert.equal(result.finishReason, 'tool_limit')
   } finally { await cleanup() }
 })
+
 
 test('memory events show existing and new titles while executing the original arguments', async () => {
   const { dir, cleanup } = await workspace()

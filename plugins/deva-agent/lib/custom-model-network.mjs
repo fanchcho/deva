@@ -16,6 +16,15 @@ for (const [address, prefix] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 
 const globalV6 = new BlockList()
 globalV6.addSubnet('2000::', 3, 'ipv6')
 
+/** retry-after 头（秒数或 HTTP 日期）→ 毫秒；无效返回 undefined。 */
+function parseRetryAfter(raw) {
+  if (!raw) return undefined
+  const seconds = Number(raw)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000)
+  const at = Date.parse(raw)
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now())
+}
+
 /** 用户可自行修正的输入错误：设置 RPC 把它作为字段级结果返回，不当作插件异常。 */
 export class ModelInputError extends Error {
   constructor(field, code, message) {
@@ -82,7 +91,13 @@ export async function requestCustomModel({ url, trusted, hostname, family }, { h
       const status = response.statusCode
       if (status < 200 || status >= 300) {
         response.destroy()
-        reject(new Error(`自定义模型 API 返回 HTTP ${status}；未回退`))
+        const error = new Error(`自定义模型 API 返回 HTTP ${status}；未回退`)
+        // 429 与 5xx 是瞬时限流/上游抖动：上层据此重连，而不是把整轮判死。
+        error.status = status
+        error.retryable = status === 408 || status === 429 || status >= 500
+        const wait = parseRetryAfter(response.headers?.['retry-after'])
+        if (wait !== undefined) error.retryAfterMs = wait
+        reject(error)
       } else if (json) {
         let raw = '', bytes = 0
         response.setEncoding('utf8')
@@ -100,7 +115,14 @@ export async function requestCustomModel({ url, trusted, hostname, family }, { h
         reject(new Error('自定义模型 API 未返回 Chat Completions SSE；未回退'))
       } else resolve({ ok: true, body: Readable.toWeb(response) })
     })
-    request.on('error', () => reject(new Error('无法连接自定义模型 API；未回退')))
+    request.on('error', cause => {
+      // 连不上 / 连接被切：瞬时故障，上层重连而不是把整轮判死（原文带上 errno 便于排查）。
+      const error = new Error(`无法连接自定义模型 API；未回退${cause?.code ? `（${cause.code}）` : ''}`)
+      error.retryable = true
+      error.code = cause?.code
+      error.cause = cause
+      reject(error)
+    })
     request.end(body)
   })
 }

@@ -18,7 +18,7 @@ import { executeTool, TOOL_DEFINITIONS } from './tools.mjs'
 import { formatTodos } from './interact.mjs'
 import { memoryLayers, listMemories, formatMemoryIndex, scopeOfId } from './memory.mjs'
 import { memoryPromptSection } from './memory-prompt.mjs'
-import { callModel, StreamAbort } from './model.mjs'
+import { callModel, isRetryableModelError, StreamAbort } from './model.mjs'
 import { watchRepetition, cutTrailingRepetition } from './repetition.mjs'
 
 
@@ -29,6 +29,29 @@ import { watchRepetition, cutTrailingRepetition } from './repetition.mjs'
  */
 const REPEAT_WARN = 3
 const REPEAT_STOP = 5
+
+/**
+ * 单步因可重试错误自动重连的最大次数：退避 1s→2s→4s… 封顶 RECONNECT_MAX_DELAY_MS，服务端给了
+ * retry-after 则以它为准（同样封顶）。合计约 1.5 分钟的耐心，足以扛过网关抖动与短时限流，
+ * 而不必让用户回来发「继续」。桌面端 services/loop-support.ts 的 MAX_RECONNECT 是同一组值。
+ */
+const MAX_RECONNECT = 6
+const RECONNECT_MAX_DELAY_MS = 30_000
+
+/** 可被取消打断的等待：被取消时提前返回，由下一次 checkCancelled 抛「本轮已被取消」。 */
+function delay(ms, signal) {
+  return new Promise(resolve => {
+    if (signal?.aborted) return resolve(false)
+    const finish = value => {
+      clearTimeout(timer)
+      signal?.removeEventListener?.('abort', onAbort)
+      resolve(value)
+    }
+    const onAbort = () => finish(false)
+    const timer = setTimeout(() => finish(true), ms)
+    signal?.addEventListener?.('abort', onAbort, { once: true })
+  })
+}
 
 /** 一次工具调用的指纹：工具名 + 参数 + 结果（含错误标记）。取哈希，免得大结果在内存里多留一份。 */
 function callFingerprint(name, args, result, isError) {
@@ -231,8 +254,14 @@ export async function runAgentTurn({
   /** 打转到 REPEAT_STOP 次：非 null 即下一步改发收尾请求、不再执行工具。 */
   let stuckOn = null
 
-  for (let step = 0; step < maxSteps; step++) {
+  for (let step = 0; step <= maxSteps; step++) {
     checkCancelled(run.signal)
+    const wrappingUp = step >= maxSteps
+    if (wrappingUp) {
+      // 达到工具步数上限后像桌面端一样再发一次只收尾请求：否则工具探索结束时会直接返回空 content，
+      // 用户只看到会话结束，像是插件「死了」。这一步绝不执行模型再次请求的工具。
+      messages.push({ role: 'user', text: `（系统提示）本轮已达到工具调用上限 ${maxSteps} 步。请基于目前已有的检查结果直接回答用户；不要再调用工具。` })
+    }
     if (stuckOn) messages.push({ role: 'user', text: repeatStopNudge(stuckOn.tool, stuckOn.count) })
     // 第一步的索引已随用户消息发出；此后只在记忆被写/删后重读，避免每步重复读同一份索引。
     if (step > 0) await pushMemoryIndex()
@@ -241,46 +270,73 @@ export async function runAgentTurn({
       onCompact: () => emit({ type: 'status', phase: 'compressing', message: '正在压缩本轮模型上下文，保留原始历史与工具记录' }) })
     await emit({ type: 'status', phase: 'thinking', message: formatContextUsage(systemText, tools, modelMessages, extraTools, run.model?.contextWindow) })
     let streamed = ''
-    // 本步开始前的完整回复：复读重试/截断都从它接着算，别把上一步的文字算进来。
+    // 本步开始前的完整回复：复读重试 / 重连重发 / 截断都从它接着算，别把上一步的文字算进来。
     const replyBeforeStep = reply
-    // 正文与思考各一路看守：只看结尾，命中即掐断本步的流（见 lib/repetition.mjs）。
-    const watchText = watchRepetition()
-    const watchReasoning = watchRepetition()
     let looped = null
     let result
-    try {
-      checkCancelled(run.signal)
-      result = await model({
-        model: run.model,
-        apiMode: run.model?.apiMode,
-        baseUrl: run.model?.baseUrl,
-        token: run.model?.token,
-        system: systemText,
-        messages: modelMessages,
-        tools,
-        signal: run.signal,
-        onDelta: async delta => {
-          streamed += delta
-          reply += delta
-          await emit({ type: 'text.delta', text: delta })
-          // 命中后先 throw，增量本身已经发出去（预览里能看到复读段；插件没有 stream_reset 事件可撤回）。
-          if (watchText(delta)) {
-            looped = { channel: 'text' }
-            throw new StreamAbort()
-          }
-        },
-        onReasoning: async delta => {
-          await emit({ type: 'reasoning.summary.delta', text: delta })
-          if (watchReasoning(delta)) {
-            looped = { channel: 'reasoning' }
-            throw new StreamAbort()
-          }
-        },
-      })
-    } catch (error) {
-      // 只有看守主动掐断的流才吞掉；真实的网络/网关错误照常抛出。
-      if (!(error instanceof StreamAbort)) throw error
-      result = null
+    // 单步流式 + 自动重连：遇可重试错误（断网 / 空闲僵死 / 429 / 5xx / 流中途报错或未收尾）→ 丢弃本步
+    // 残缺尾部、退避后重发本步。无状态中转不支持断点续流，只能整步重发；已完成的工具步不受影响。
+    // 桌面端 agent-loop.ts 的 reconnect 循环是同一套：没有它，一次网络抖动就把整轮判死，
+    // 用户看到的就是「随手一放就断了」。工具卡是在本步成功返回后才发事件，故重发不会留下孤卡。
+    let lastDropReason = ''
+    for (let attempt = 0; ; attempt++) {
+      // 正文与思考各一路看守：只看结尾，命中即掐断本步的流（见 lib/repetition.mjs）。
+      const watchText = watchRepetition()
+      const watchReasoning = watchRepetition()
+      streamed = ''
+      reply = replyBeforeStep
+      looped = null
+      try {
+        checkCancelled(run.signal)
+        result = await model({
+          model: run.model,
+          apiMode: run.model?.apiMode,
+          baseUrl: run.model?.baseUrl,
+          token: run.model?.token,
+          system: systemText,
+          messages: modelMessages,
+          tools,
+          signal: run.signal,
+          onDelta: async delta => {
+            streamed += delta
+            reply += delta
+            await emit({ type: 'text.delta', text: delta })
+            // 命中后先 throw，增量本身已经发出去（预览里能看到复读段；插件没有 stream_reset 事件可撤回）。
+            if (watchText(delta)) {
+              looped = { channel: 'text' }
+              throw new StreamAbort()
+            }
+          },
+          onReasoning: async delta => {
+            await emit({ type: 'reasoning.summary.delta', text: delta })
+            if (watchReasoning(delta)) {
+              looped = { channel: 'reasoning' }
+              throw new StreamAbort()
+            }
+          },
+        })
+        break
+      } catch (error) {
+        // 看守主动掐断的流：吞掉，按复读处理（不再重连）；真实的失败照此判定。
+        if (error instanceof StreamAbort) {
+          result = null
+          break
+        }
+        if (!isRetryableModelError(error)) throw error
+        // 用户已经取消：不重连，按取消收场（否则会把「已取消」显示成网络错误）。
+        checkCancelled(run.signal)
+        lastDropReason = error.message
+        if (attempt >= MAX_RECONNECT) {
+          const failed = new Error(`模型连接多次中断，已重连 ${MAX_RECONNECT} 次仍失败，本轮已停止。最后一次错误：${lastDropReason}`)
+          failed.cause = error
+          throw failed
+        }
+        // 服务端给了 retry-after 就以它为准（同样封顶），否则 1s→2s→4s… 指数退避。
+        const wait = Math.min(error.retryAfterMs ?? 1000 * 2 ** attempt, RECONNECT_MAX_DELAY_MS)
+        run.log?.warn?.(`deva: 模型连接中断，第 ${attempt + 1}/${MAX_RECONNECT} 次重连（${wait}ms）：${lastDropReason}`)
+        await emit({ type: 'status', phase: 'thinking', message: `模型连接中断，第 ${attempt + 1}/${MAX_RECONNECT} 次重连（${Math.round(wait / 1000)}s 后）：${lastDropReason}` })
+        await delay(wait, run.signal)
+      }
     }
     checkCancelled(run.signal)
     accountUsage(result?.usage)
@@ -305,6 +361,13 @@ export async function runAgentTurn({
     // 供应商偶尔不按增量回文本（或只回最终文本）：补上差量，保证最终 content 与界面上看到的一致。
     if (text && text !== streamed) reply += text.startsWith(streamed) ? text.slice(streamed.length) : text
     const toolCalls = result.toolCalls || []
+    if (wrappingUp) {
+      // 收尾请求可能仍返回工具调用；忽略它们，禁止超出 maxSteps 再执行工具。
+      const finalText = text || streamed
+      if (finalText) messages.push({ role: 'assistant', text: finalText })
+      finishReason = 'tool_limit'
+      break
+    }
     if (!toolCalls.length) {
       // 最终回复也进消息数组：子智能体的记录要带上自己的结论，续聊才接得上。
       const finalText = text || streamed

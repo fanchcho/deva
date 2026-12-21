@@ -12,7 +12,7 @@ Deva 设置中的桌面共享模型路由和当前账号凭据。
 | `general`（默认，旧别名 `deva`） | Deva | `apps/desktop/src/main/services/deva-personas.ts` | 改代码、跑检查、写文档 |
 | `xiaomajiang` | 小码酱 | `apps/desktop/src/main/services/xiaomajiang-personas.ts` | 安全研究、逆向、强度更高的执行 |
 
-- 插件 id：`deva`（`plugin.json`）· 包名：`studio-plugin-deva` · 版本跟随 Deva 桌面 `apps/desktop/package.json`，当前为 **0.1.18**；插件两份清单保持一致
+- 插件 id：`deva`（`plugin.json`）· 包名：`studio-plugin-deva` · 版本跟随 Deva 桌面 `apps/desktop/package.json`，当前为 **0.1.20**；插件两份清单保持一致
 - 头像：`icon.png` 直接取自 `apps/desktop/build/icon.png`（Deva 的应用图标），宿主加载时内联成
   `data:image/png;base64,…` 写进插件记录；Agent 描述符的 `icon` 回落到它，所以 Studio 里显示的是
   Deva 的图标，不再是宿主默认头像

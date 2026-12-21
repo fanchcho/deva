@@ -42,14 +42,116 @@ export function redact(message, token) {
   return token ? text.split(String(token)).join('[redacted]') : text
 }
 
+/** 可重试的 HTTP 状态：限流、408 与 5xx 都是瞬时失败，退避后重发有意义。 */
+const isRetryableStatus = status => status === 408 || status === 429 || status >= 500
+
+/** retry-after 头（秒数或 HTTP 日期）→ 毫秒；无效返回 undefined。 */
+function parseRetryAfter(headers) {
+  const raw = headers?.get?.('retry-after')
+  if (!raw) return undefined
+  const seconds = Number(raw)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000)
+  const at = Date.parse(raw)
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now())
+}
+
+/**
+ * 请求失败带上 status / 可重试标记：上层（lib/loop.mjs）据此决定重连还是直接报错。
+ * 光有文案不够——401 与 502 的文案都叫「模型请求失败」，但处理方式相反。
+ */
+function requestError(status, body, headers) {
+  const error = new Error(`模型请求失败：HTTP ${status}${body ? ` ${body}` : ''}`)
+  error.status = status
+  error.retryable = isRetryableStatus(status)
+  const wait = parseRetryAfter(headers)
+  if (wait !== undefined) error.retryAfterMs = wait
+  return error
+}
+
 async function readError(response) {
   let body = ''
   try { body = (await response.text()).slice(0, 800) } catch { body = '' }
-  return `模型请求失败：HTTP ${response.status}${body ? ` ${body}` : ''}`
+  return requestError(response.status, body, response.headers)
 }
 
-/** 逐帧读 SSE，容忍 CRLF、跨块截断与没有空行收尾的尾帧。 */
-export async function* sseFrames(response) {
+/**
+ * 带内错误（HTTP 200 之后在流里报的错）：网关常把上游的断流、限流包成这样发来。
+ * 认得出鉴权/参数错误的直接报错；其余按可重试处理——流已经开始又中途报错，本身就是一次被打断的
+ * 回复，重发本步安全且必要。桌面端 providers/types.ts 的 inbandError 是同一套判定。
+ */
+const INBAND_FATAL = /unauthorized|invalid[ _-]?(api[ _-]?key|request|parameter|model)|no such model|not found|forbidden|401|403|404/i
+
+export function inbandModelError(payload) {
+  const detail = typeof payload === 'string' ? payload : payload?.message || payload?.type || payload?.code || ''
+  const text = String(detail || '').slice(0, 300)
+  const error = new Error(`自定义模型 API 在流中返回错误；未回退${text ? `：${text}` : ''}`)
+  error.retryable = !INBAND_FATAL.test(text)
+  return error
+}
+
+/**
+ * 流空闲判定阈值：连续这么久收不到任何字节（含 SSE 心跳/注释帧）即判定连接已僵死
+ *（半开 TCP：socket 不报错也不再吐数据）。与桌面端 providers/sse.ts 的 STREAM_IDLE_MS 一致。
+ * 没有它，僵死的连接会让整轮运行一直挂着，直到宿主把这次运行掐掉——用户看到的就是「工作中莫名断开」。
+ */
+export const STREAM_IDLE_MS = 60_000
+
+/** 空闲超时：名字不是 AbortError，故不会被当成用户取消，可安全重连。 */
+export class StreamIdleError extends Error {
+  constructor(ms) {
+    super(`连接空闲超过 ${Math.round(ms / 1000)}s，判定为中断`)
+    this.name = 'StreamIdleError'
+    this.retryable = true
+  }
+}
+
+/** reader.read() 与空闲计时器竞速：超时抛 StreamIdleError；正常返回则清除计时器。 */
+async function readWithIdle(reader, idleMs) {
+  if (!idleMs) return reader.read()
+  let timer
+  const idle = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new StreamIdleError(idleMs)), idleMs)
+  })
+  try {
+    return await Promise.race([reader.read(), idle])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/** 读流失败一律按「连接被切」处理：socket 半路没了、被代理掐断、Readable 终止都是同一件事。 */
+async function readChunk(reader, idleMs) {
+  try {
+    return await readWithIdle(reader, idleMs)
+  } catch (error) {
+    if (error?.retryable) throw error
+    const broken = new Error(`模型流读取中断：${error?.message || error}`)
+    broken.name = 'StreamBrokenError'
+    broken.retryable = true
+    broken.cause = error
+    throw broken
+  }
+}
+
+/**
+ * 发请求这一步本身失败（连不上 / 连接在收响应头前被切）：一律算瞬时网络故障，上层重连。
+ * undici 在响应头未收全时把 socket 被切报成「fetch failed」，不标就会被当成致命错误。
+ */
+async function sendRequest(chatRequest, url, request) {
+  try {
+    return await (chatRequest ? chatRequest(request) : fetch(url, request))
+  } catch (error) {
+    if (error?.retryable || error?.name === 'AbortError') throw error
+    const failed = new Error(`模型请求未送达或被中断：${error?.message || error}`)
+    failed.name = 'StreamBrokenError'
+    failed.retryable = true
+    failed.cause = error
+    throw failed
+  }
+}
+
+/** 逐帧读 SSE，容忍 CRLF、跨块截断与没有空行收尾的尾帧；idleMs>0 时启用空闲看门狗。 */
+export async function* sseFrames(response, idleMs = 0) {
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   const parser = new SseParser()
@@ -58,14 +160,14 @@ export async function* sseFrames(response) {
     .filter(data => data && data !== '[DONE]')
   try {
     while (true) {
-      const { value, done } = await reader.read()
+      const { value, done } = await readChunk(reader, idleMs)
       if (done) break
       for (const data of payloads(parser.push(decoder.decode(value, { stream: true })))) yield data
     }
     for (const data of payloads(parser.push(decoder.decode()))) yield data
     for (const data of payloads(parser.flush())) yield data
   } finally {
-    // 调用方提前 break（复读掐断）时真正关掉连接，别把剩下的流读完再丢。
+    // 调用方提前 break（复读掐断）或空闲超时抛出时真正关掉连接，别把剩下的流读完再丢。
     try { await reader.cancel() } catch { /* 已经结束或已释放 */ }
     try { reader.releaseLock() } catch { /* 已经释放 */ }
   }
@@ -137,8 +239,8 @@ async function chatCompletions({ model, messages, tools, system, token, baseUrl,
     body: JSON.stringify(body),
     signal,
   }
-  const response = await (chatRequest ? chatRequest(request) : fetch(endpoint(baseUrl, '/chat/completions'), request))
-  if (!response.ok) throw new Error(await readError(response))
+  const response = await sendRequest(chatRequest, endpoint(baseUrl, '/chat/completions'), request)
+  if (!response.ok) throw await readError(response)
   const guard = new DsmlGuard(tools.length > 0)
   let finish = 'stop'
   let usage = null
@@ -146,10 +248,10 @@ async function chatCompletions({ model, messages, tools, system, token, baseUrl,
   // 最近一次拼接的 tool_call 下标：增量不带 index 时据此归位。
   let lastIndex = -1
   let completed = false
-  for await (const data of sseFrames(response)) {
+  for await (const data of sseFrames(response, STREAM_IDLE_MS)) {
     let frame
     try { frame = JSON.parse(data) } catch { continue }
-    if (chatRequest && frame.error) throw new Error('自定义模型 API 在流中返回错误；未回退')
+    if (chatRequest && frame.error) throw inbandModelError(frame.error)
     if (frame.usage) {
       usage = {
         inputTokens: number(frame.usage.prompt_tokens ?? frame.usage.inputTokens),
@@ -185,7 +287,12 @@ async function chatCompletions({ model, messages, tools, system, token, baseUrl,
     if (choice.finish_reason === 'length') finish = 'length'
     else if (choice.finish_reason) finish = choice.finish_reason === 'tool_calls' ? 'tool_calls' : 'stop'
   }
-  if (chatRequest && !completed) throw new Error('自定义模型 API 返回的流未完成；未回退')
+  if (chatRequest && !completed) {
+    // 上游把连接切在半路：整步重发是安全且必要的（流未收尾，本步本来就不完整）。
+    const error = new Error('自定义模型 API 返回的流未完成；未回退')
+    error.retryable = true
+    throw error
+  }
   return settleDsml(guard, {
     onDelta,
     toolCalls: collectCalls(calls),
@@ -232,19 +339,19 @@ async function anthropic({ model, messages, tools, system, token, baseUrl, signa
     stream: true,
     ...(tools.length ? { tools: tools.map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema })) } : {}),
   }
-  const response = await fetch(url, {
+  const response = await sendRequest(null, url, {
     method: 'POST',
     headers: { ...MODEL_HEADERS, 'x-api-key': token, authorization: `Bearer ${token}`, 'anthropic-version': ANTHROPIC_VERSION },
     body: JSON.stringify(body),
     signal,
   })
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw await readError(response)
   const guard = new DsmlGuard(tools.length > 0)
   let finish = 'stop'
   const usage = { inputTokens: null, outputTokens: null, cacheReadTokens: null }
   const calls = new Map()
   const partial = new Map()
-  for await (const data of sseFrames(response)) {
+  for await (const data of sseFrames(response, STREAM_IDLE_MS)) {
     let frame
     try { frame = JSON.parse(data) } catch { continue }
     if (frame.type === 'message_start' && frame.message?.usage) {
@@ -270,7 +377,8 @@ async function anthropic({ model, messages, tools, system, token, baseUrl, signa
       if (reason === 'max_tokens') finish = 'length'
       else if (reason) finish = reason === 'tool_use' ? 'tool_calls' : 'stop'
     } else if (frame.type === 'error') {
-      throw new Error(String(frame.error?.message || 'anthropic 流返回错误'))
+      // 流中途报错：同带内错误，可重连重发本步。
+      throw inbandModelError(frame.error || 'anthropic 流返回错误')
     }
   }
   return settleDsml(guard, {
@@ -320,18 +428,18 @@ async function codexResponses({ model, messages, tools, system, token, baseUrl, 
     ...(model.reasoningEffort ? { reasoning: { effort: model.reasoningEffort } } : {}),
     ...responsesTools(tools),
   }
-  const response = await fetch(url, {
+  const response = await sendRequest(null, url, {
     method: 'POST',
     headers: { ...MODEL_HEADERS, authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
     signal,
   })
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw await readError(response)
   const guard = new DsmlGuard(tools.length > 0)
   let finish = 'stop'
   const usage = { inputTokens: null, outputTokens: null, cacheReadTokens: null }
   const calls = new Map()
-  for await (const data of sseFrames(response)) {
+  for await (const data of sseFrames(response, STREAM_IDLE_MS)) {
     let frame
     try { frame = JSON.parse(data) } catch { continue }
     if (frame.type === 'response.output_text.delta' && typeof frame.delta === 'string') {
@@ -355,7 +463,7 @@ async function codexResponses({ model, messages, tools, system, token, baseUrl, 
         usage.cacheReadTokens = number(responseUsage.input_tokens_details?.cached_tokens)
       }
       if (frame.response.status === 'incomplete') finish = 'length'
-    } else if (frame.type === 'error') throw new Error(String(frame.error?.message || 'responses 流返回错误'))
+    } else if (frame.type === 'error') throw inbandModelError(frame.error || 'responses 流返回错误')
   }
   return settleDsml(guard, {
     onDelta,
@@ -391,6 +499,20 @@ export async function callModel(options) {
     // 调用方主动掐断（复读检测）不算模型错误：原样透出，调用方据此区分。
     if (error instanceof StreamAbort) throw error
     if (options.signal?.aborted) throw new Error('本轮已被取消')
-    throw new Error(redact(error?.message || error, token))
+    // 打码会换掉 message，但重连判定靠的是这些标记，必须原样带过去。
+    const wrapped = new Error(redact(error?.message || error, token))
+    wrapped.status = error?.status
+    wrapped.retryable = error?.retryable === true
+    if (error?.retryAfterMs !== undefined) wrapped.retryAfterMs = error.retryAfterMs
+    throw wrapped
   }
+}
+
+/**
+ * 本步失败是否可以整步重发：网络中断、空闲僵死、429 / 5xx、流中途报错或未收尾。
+ * 判据是适配器打上的 retryable 标记，不是文案（401 与 502 的文案同形，处理方式相反）。
+ * 前提：本步还没执行任何工具调用——工具卡已经画出去，整步丢弃会留下孤卡。
+ */
+export function isRetryableModelError(error) {
+  return error?.retryable === true && error?.name !== 'StreamAbort'
 }

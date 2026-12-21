@@ -7,6 +7,14 @@ import { resolveCustomEndpoint } from './model-selection.mjs'
 const noop = async () => {}
 const reflectedKeyError = () => new Error('自定义模型 API 响应回显了密钥；已拦截，未回退')
 
+/** 换文案但保留重连判定所需的标记：重连看的是 retryable / retryAfterMs，不是 message。 */
+function carryFlags(target, source) {
+  target.status = source?.status
+  target.retryable = source?.retryable === true
+  if (source?.retryAfterMs !== undefined) target.retryAfterMs = source.retryAfterMs
+  return target
+}
+
 // Do not expose an echoed key in displayed deltas, even when split across SSE frames.
 function protectDelta(callback, key) {
   let tail = ''
@@ -26,7 +34,7 @@ function protectDelta(callback, key) {
 // 上游以 400/422 拒绝且本轮带了强度：指明是哪个参数、去哪里改；不去掉参数重试。
 function effortRejected(error, reasoningEffort) {
   if (!reasoningEffort || !/HTTP (400|422)；/.test(error.message)) return error
-  return new Error(`${error.message}；本轮请求带了模型强度 reasoning_effort=${reasoningEffort}，上游可能不支持该档位，请在 Deva 模型设置页把「模型强度」改为默认或其它档位后重试`)
+  return carryFlags(new Error(`${error.message}；本轮请求带了模型强度 reasoning_effort=${reasoningEffort}，上游可能不支持该档位，请在 Deva 模型设置页把「模型强度」改为默认或其它档位后重试`), error)
 }
 
 /**
@@ -76,9 +84,9 @@ export function createScopedModel(run, { baseUrl, modelName, apiMode = 'chat_com
     } catch (error) {
       if (error instanceof StreamAbort) throw error
       if (/HTTP (401|403)/.test(error.message)) {
-        throw new Error(`${error.message}；scoped 会话模型「${modelName}」的提供商凭据不可用：请在 Studio 模型设置中检查该提供商的 API Key。未回退到其他模型`)
+        throw carryFlags(new Error(`${error.message}；scoped 会话模型「${modelName}」的提供商凭据不可用：请在 Studio 模型设置中检查该提供商的 API Key。未回退到其他模型`), error)
       }
-      throw new Error(`scoped 会话模型「${modelName}」请求失败：${error.message}；未回退到其他模型`)
+      throw carryFlags(new Error(`scoped 会话模型「${modelName}」请求失败：${error.message}；未回退到其他模型`), error)
     }
     if (token && (result.text.includes(token) || JSON.stringify(result.toolCalls).includes(token))) throw reflectedKeyError()
     await text?.flush()
@@ -147,7 +155,7 @@ export function createCustomModel(run, { baseUrl, modelName, apiKey, reasoningEf
       ...options, apiMode: 'chat_completions', model: { model: modelName, ...(reasoningEffort ? { reasoningEffort } : {}) }, baseUrl, token: apiKey,
       chatRequest: request => {
         return requestCustomModel(endpoint, request).catch(error => { throw /HTTP (401|403)；/.test(error.message)
-        ? new Error(`${error.message}；${authHint()}`)
+        ? carryFlags(new Error(`${error.message}；${authHint()}`), error)
         : effortRejected(error, reasoningEffort) })
       },
       onDelta: text?.emit ?? onDelta,
