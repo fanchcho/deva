@@ -112,7 +112,7 @@ test('bad tool arguments become a tool result instead of failing the turn', asyn
   } finally { await cleanup() }
 })
 
-test('tool limit performs a final synthesis request and never executes its tool calls', async () => {
+test('tool limit performs a final synthesis request without tools and never executes its tool calls', async () => {
   const { dir, cleanup } = await workspace()
   try {
     const { run } = fakeRun(dir)
@@ -127,8 +127,10 @@ test('tool limit performs a final synthesis request and never executes its tool 
           return { text: '', toolCalls: [{ id: `c${calls}`, name: 'list_dir', arguments: '{}' }], finish: 'tool_calls' }
         }
         assert.match(request.messages.at(-1).text, /达到工具调用上限 2 步/)
+        // 收尾步不给工具：只让模型写结论。
+        assert.equal(request.tools.length, 0)
         await request.onDelta('结论：检查已完成，原因是工具步数上限。')
-        // 收尾回合即使模型又发工具调用，也绝不能执行。
+        // 端点若无视「不带工具」仍返回工具调用，也绝不能执行。
         return { text: '结论：检查已完成，原因是工具步数上限。', toolCalls: [{ id: 'extra', name: 'list_dir', arguments: '{}' }], finish: 'tool_calls' }
       },
       execute: async name => { executed.push(name); return 'inspected' },
@@ -140,6 +142,62 @@ test('tool limit performs a final synthesis request and never executes its tool 
   } finally { await cleanup() }
 })
 
+test('progress checks continue the run and never cap it', async () => {
+  const { dir, cleanup } = await workspace()
+  try {
+    const { run } = fakeRun(dir)
+    let calls = 0
+    const executed = []
+    const nudges = []
+    const result = await runAgentTurn({
+      run, workspaceDir: dir, system: 'sys', facts: {}, progressEvery: 2,
+      input: { input: [{ type: 'text', text: 'big investigation' }], history: [], instructions: [], options: {} },
+      model: async request => {
+        calls++
+        // 第 3 次（第 3 步）与第 5 次（第 5 步）是进度检查发出的那一步：带提醒、工具照旧可用。
+        if (calls === 3 || calls === 5) {
+          nudges.push(String(request.messages.at(-1).text))
+          assert.ok(request.tools.length > 0)
+        }
+        // 每次调用换参数，避免触发「同工具同参数同结果」守卫。
+        if (calls <= 6) return { text: '', toolCalls: [{ id: `c${calls}`, name: 'list_dir', arguments: `{"path":"d${calls}"}` }], finish: 'tool_calls' }
+        return { text: '全部检查完成。', toolCalls: [], finish: 'stop' }
+      },
+      execute: async name => { executed.push(name); return 'inspected' },
+    })
+    // 没有步数上限：模型说完了才结束，没有被任何硬上限截断。
+    assert.equal(calls, 7)
+    assert.equal(executed.length, 6)
+    assert.equal(nudges.length, 2)
+    assert.match(nudges[0], /没有步数上限/)
+    assert.equal(result.finishReason, 'stop')
+    assert.match(result.content[0].text, /全部检查完成/)
+  } finally { await cleanup() }
+})
+
+test('an unlimited run keeps going past 24 steps instead of being cut off', async () => {
+  const { dir, cleanup } = await workspace()
+  try {
+    const { run, events } = fakeRun(dir)
+    let calls = 0
+    const result = await runAgentTurn({
+      run, workspaceDir: dir, system: 'sys', facts: {},
+      input: { input: [{ type: 'text', text: 'very long job' }], history: [], instructions: [], options: {} },
+      model: async () => {
+        calls++
+        // 每次调用都换参数，避免触发「原地打转」守卫。
+        if (calls <= 30) return { text: '', toolCalls: [{ id: `c${calls}`, name: 'list_dir', arguments: `{"path":"d${calls}"}` }], finish: 'tool_calls' }
+        return { text: '三十步后才收尾。', toolCalls: [], finish: 'stop' }
+      },
+      execute: async () => 'inspected',
+    })
+    assert.equal(calls, 31)
+    assert.equal(result.finishReason, 'stop')
+    assert.match(result.content[0].text, /三十步后才收尾/)
+    // 默认每 24 步一次进度检查：第 25 步那次请求前应有提醒与 status 事件。
+    assert.ok(events.some(event => event.type === 'status' && /无步数上限/.test(String(event.message))))
+  } finally { await cleanup() }
+})
 
 test('memory events show existing and new titles while executing the original arguments', async () => {
   const { dir, cleanup } = await workspace()

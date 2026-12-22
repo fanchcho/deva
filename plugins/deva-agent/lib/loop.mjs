@@ -6,7 +6,8 @@ import { approveTool } from './approval.mjs'
  * 设计要点：
  *  · 只做一件事——把 Studio 给的输入、历史、模型代理和本插件的工具接成一轮完整运行，
  *    文本增量实时回传（text.delta），工具起止逐个回传，最后返回完整结果；
- *  · 步数有上限（默认 24），到顶返回 finishReason='tool_limit'，不无限循环；
+ *  · 步数默认不设上限：模型自己决定何时收尾；每 24 步发一次进度检查（不收尾，只提醒），
+ *    防死循环靠「同工具同参数同结果连续 REPEAT_STOP 次」与复读检测，而不是砍步数；
  *  · 工具参数解析失败不炸整轮：把错误当作工具结果交回模型，让它自己改；
  *  · 回复陷入逐字复读时掐断本步、丢弃重试一次；再复读就截到第一次重复处结束本轮（见 lib/repetition.mjs）；
  *  · 取消由 run.signal 传到 fetch 与子进程，取消后不再发事件。
@@ -29,6 +30,12 @@ import { watchRepetition, cutTrailingRepetition } from './repetition.mjs'
  */
 const REPEAT_WARN = 3
 const REPEAT_STOP = 5
+
+/**
+ * 进度检查的间隔：一轮默认不设步数上限，每 PROGRESS_EVERY 步追加一次提醒——界面看得到还在跑，
+ * 模型也被提示「做完就收尾、没做完就接着做」。它不是硬上限：不收尾就继续，只有硬上限才收尾。
+ */
+const PROGRESS_EVERY = 24
 
 /**
  * 单步因可重试错误自动重连的最大次数：退避 1s→2s→4s… 封顶 RECONNECT_MAX_DELAY_MS，服务端给了
@@ -74,6 +81,14 @@ function repeatStopNudge(tool, count) {
   return (
     `（系统提示）你已用相同参数连续 ${count} 次调用 ${tool}，结果都没有变化，工具调用已停止，即使调用也不会执行。` +
     '请基于目前已有的结果直接给出回复：说明已完成的部分、卡在哪里，以及建议的下一步。'
+  )
+}
+
+/** 进度检查：不是收尾指令——任务没做完就接着做，已经能下结论就直接回答。 */
+function progressNudge(done) {
+  return (
+    `（系统提示）本轮已执行 ${done} 步，没有步数上限，够用就继续做完。` +
+    '请接着推进还缺的部分，别重复已经做过的检查；如果已有的结果足够回答，就直接给出结论。'
   )
 }
 
@@ -144,7 +159,7 @@ function summarize(value) {
  * 返回值即 AgentRunResult：content / finishReason / usage。
  */
 export async function runAgentTurn({
-  run, input, system, workspaceDir, facts, model = callModel, maxSteps = 24,
+  run, input, system, workspaceDir, facts, model = callModel, maxSteps = 0, progressEvery = PROGRESS_EVERY,
   extraTools = [], execute = null, identityId = null, identityName = null,
   tools: toolsOverride = null, initialMessages = null, depth = 0, silent = false, runTurn = runAgentTurn, checkpoint = null,
 }) {
@@ -254,13 +269,25 @@ export async function runAgentTurn({
   /** 打转到 REPEAT_STOP 次：非 null 即下一步改发收尾请求、不再执行工具。 */
   let stuckOn = null
 
-  for (let step = 0; step <= maxSteps; step++) {
+  // 一轮工作的默认没有步数上限：模型说完了就结束，不再有 24 步硬截断。每 progressEvery 步发一次进度
+  // 检查（提醒 + status 事件），它不收尾。只有显式给出正整数 maxSteps 才有硬上限：到顶追加一次收尾
+  // 请求，这一步不提供工具，模型只能写结论。
+  const limited = Number.isFinite(maxSteps) && maxSteps > 0
+  const hardSteps = limited ? maxSteps : Infinity
+  const every = Number.isFinite(progressEvery) && progressEvery > 0 ? Math.floor(progressEvery) : PROGRESS_EVERY
+  /** 下一次进度检查的步号。用累加而非 step % every 判断，复读重试导致的 step-- 不会重复发提醒。 */
+  let nextProgressAt = every
+  for (let step = 0; ; step++) {
     checkCancelled(run.signal)
-    const wrappingUp = step >= maxSteps
+    const wrappingUp = step >= hardSteps
     if (wrappingUp) {
-      // 达到工具步数上限后像桌面端一样再发一次只收尾请求：否则工具探索结束时会直接返回空 content，
-      // 用户只看到会话结束，像是插件「死了」。这一步绝不执行模型再次请求的工具。
-      messages.push({ role: 'user', text: `（系统提示）本轮已达到工具调用上限 ${maxSteps} 步。请基于目前已有的检查结果直接回答用户；不要再调用工具。` })
+      // 到顶后像桌面端一样再发一次只收尾请求：否则工具探索结束时会直接返回空 content，
+      // 用户只看到会话结束，像是插件「死了」。这一步不提供工具，模型只能写结论。
+      messages.push({ role: 'user', text: `（系统提示）本轮已达到工具调用上限 ${hardSteps} 步。请基于目前已有的检查结果直接回答用户；不要再调用工具。` })
+    } else if (step > 0 && step >= nextProgressAt) {
+      nextProgressAt += every
+      await emit({ type: 'status', phase: 'thinking', message: `本轮已执行 ${step} 步，继续推进（无步数上限）` })
+      messages.push({ role: 'user', text: progressNudge(step) })
     }
     if (stuckOn) messages.push({ role: 'user', text: repeatStopNudge(stuckOn.tool, stuckOn.count) })
     // 第一步的索引已随用户消息发出；此后只在记忆被写/删后重读，避免每步重复读同一份索引。
@@ -295,7 +322,8 @@ export async function runAgentTurn({
           token: run.model?.token,
           system: systemText,
           messages: modelMessages,
-          tools,
+          // 收尾步不给工具：只让模型写结论，端点不守「别调工具」也不会再产生工具调用。
+          tools: wrappingUp ? [] : tools,
           signal: run.signal,
           onDelta: async delta => {
             streamed += delta
@@ -362,7 +390,7 @@ export async function runAgentTurn({
     if (text && text !== streamed) reply += text.startsWith(streamed) ? text.slice(streamed.length) : text
     const toolCalls = result.toolCalls || []
     if (wrappingUp) {
-      // 收尾请求可能仍返回工具调用；忽略它们，禁止超出 maxSteps 再执行工具。
+      // 收尾步已不带工具；端点若仍返回工具调用，一律丢弃不执行，只取正文当结论。
       const finalText = text || streamed
       if (finalText) messages.push({ role: 'assistant', text: finalText })
       finishReason = 'tool_limit'
@@ -508,7 +536,6 @@ export async function runAgentTurn({
         message.text += repeatReminder(call.name, repeat.count)
       }
     }
-    if (step === maxSteps - 1) finishReason = 'tool_limit'
   }
 
   checkCancelled(run.signal)
